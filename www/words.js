@@ -85,7 +85,7 @@ const LESSONS = [
 const LANDS = ['Green Valley', 'Desert', 'Snow Base', 'Jungle', 'City', 'Lava Land'];
 /* Một lần chơi bắt đầu dễ rồi khó dần theo số xe đã bắn: STEPS[i] = bắn được chừng này xe thì có thêm một chiếc ra cùng lúc.
    Cứ BOSS_EVERY xe thì có một xe trùm. */
-const STEPS = [0, 6, 15, 27], BOSS_EVERY = 12;
+const STEPS = [0, 6, 14, 23, 33, 44, 56], BOSS_EVERY = 12;
 
 // Xe của bé: dựng theo bốn mẫu xe ba mẹ gửi. hp = máu, power = sức bắn, speed = tốc độ, load = giây nạp đạn
 const TANKS = [

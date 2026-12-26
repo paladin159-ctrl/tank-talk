@@ -65,7 +65,7 @@ function settings() {
   reset.append(btn('pill', 'Xoá xu và xe', (b) => { if (!sure) { sure = true; b.textContent = 'Bấm lần nữa để xoá hết'; return; } Object.assign(save, JSON.parse(JSON.stringify(FRESH))); store(); home(); }));
   box.append(
     pick('Độ kỹ khi nghe', (v) => ({ easy: 'Phát âm gần đúng là được. Hợp lúc bé mới học bài.', normal: 'Phải đọc đúng từ đang hiện.', strict: 'So với mọi từ trong tất cả các bài, phải đọc thật rõ. Khó, máy hay bỏ sót.' }[v]), 'level', [['easy', 'Dễ'], ['normal', 'Vừa'], ['strict', 'Kỹ']]),
-    pick('Xe địch', 'Mỗi lần chơi bắt đầu với 1 xe, khó dần lên 2, 3, 4 xe. Chọn Hiền thì xe bắn nhẹ hơn và đông lên chậm hơn.', 'foe', [[0.5, 'Hiền'], [1, 'Vừa'], [1.6, 'Dữ']]),
+    pick('Xe địch', 'Mỗi lần chơi bắt đầu với 1 xe, khó dần, đông nhất là 7 xe. Chọn Hiền thì xe bắn nhẹ hơn và đông lên chậm hơn.', 'foe', [[0.5, 'Hiền'], [1, 'Vừa'], [1.6, 'Dữ']]),
     pick('Giọng đọc mẫu', 'Giọng Anh giống Alphablocks. Giọng Mỹ đọc rõ âm r.', 'voice', [['uk', 'Anh'], ['us', 'Mỹ']]),
     pick('Cách chấm', (v) => (v === 'mic' ? 'Máy nghe bé đọc rồi chấm. Tiếng của bé chỉ xử lý trong máy.' : 'Không dùng micro: bé đọc to, ba mẹ bấm đúng hoặc đọc lại.'), 'mode', [['mic', 'Máy nghe'], ['tap', 'Ba mẹ chấm']]),
     pick('Từ để chơi', customPool().length >= 2 ? 'Bài của con là các từ ba mẹ tự nhập ở dưới.' : 'Muốn dùng Bài của con thì nhập từ ở dưới trước.', 'source', [['all', 'Bài đang học'], ['own', 'Bài của con']]), less, hard, up, words, reset);

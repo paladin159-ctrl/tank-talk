@@ -1,5 +1,5 @@
 'use strict';
-/* Trận đấu: lái xe, bắn, xe địch, và phần đọc theo mỗi khi một xe địch nổ */
+/* Trận đấu: lái xe, bắn, xe đồng đội, xe địch, và phần đọc theo mỗi khi một xe địch nổ */
 const H = 640, turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), toward = (a, b, step) => a + clamp(turn(a, b), -step, step);
 const PRAISE = ['great', 'super', 'wow'];
 
@@ -36,7 +36,10 @@ class Fight {
     this.stick = { x: 0, y: 0, id: null }; this.firing = false; this.keys = new Set();
     this.field = new Field(w, 1 + Math.floor(Math.random() * 1e6)); const p = this.field.start;
     this.me = { id: save.tank, x: p.x, y: p.y, dir: 0, aim: 0, hp: this.spec.hp, max: this.spec.hp, wait: 0, kick: 0, hurt: 0, rad: RAD[save.tank], v: 0 };
-    this.cam = { x: p.x, y: p.y }; this.deal();
+    // Xe đồng đội: đi theo bé, tự bắn, yếu hơn xe của bé để bé vẫn là người chính
+    const far = (q) => Math.hypot(q[0] - p.x, q[1] - p.y), spot = this.field.open.filter((q) => far(q) > 100).sort((a, b) => far(a) - far(b))[0] || [p.x - 110, p.y], id = save.tank === 4 ? 3 : 4;
+    this.pal = { id, x: spot[0], y: spot[1], dir: 0, aim: 0, hp: this.spec.hp, max: this.spec.hp, wait: 1.5, kick: 0, hurt: 0, rad: RAD[id], v: 0, down: 0, age: 0, side: 1 };
+    this.calm = 0; this.cam = { x: p.x, y: p.y }; this.deal();
   }
   // Rút một xấp từ ngẫu nhiên. Xấp chỉ 18 từ vì danh sách ngắn thì máy nghe chắc hơn; đọc hết thì rút xấp mới.
   // Vài từ bé đọc chưa được lần trước luôn được trộn vào
@@ -86,7 +89,7 @@ class Fight {
   // ---------- Vào trận ----------
   async begin() {
     this.ground = await load('ground' + this.field.key); if (this.over) return; this.ui(); this.loop();
-    const intro = el('div', 'intro'); intro.append(tankPic(5, -0.4)); const bar = el('div', 'load', '<i></i>'), note = el('p', 'vi', 'Bắn nổ xe địch, nghe máy đọc rồi con đọc theo nhé!'); bar.hidden = true;
+    const intro = el('div', 'intro'); intro.append(tankPic(5, -0.4)); const bar = el('div', 'load', '<i></i>'), note = el('p', 'vi', 'Bắn nổ xe địch, nghe máy đọc rồi con đọc theo nhé! Xe có vòng xanh dương là đồng đội của con.'); bar.hidden = true;
     this.over_('start', el('h2', '', LANDS[this.field.w - 1]), intro, note, bar); const hello = line('go'); Ears.rest(true);
     const ok = await this.listen((p) => { bar.hidden = false; $('i', bar).style.width = (p === null ? 100 : p * 100) + '%'; bar.classList.toggle('busy', p === null); note.textContent = p === null ? 'Đang chuẩn bị phần nghe…' : `Lần đầu chơi: đang tải phần nghe giọng (${Math.round(p * 100)}%)`; });
     if (!ok || this.over) return; bar.hidden = true; await hello; await wait(250); if (this.over) return; this.uncover(); this.on = true;
@@ -135,7 +138,7 @@ class Fight {
     }
     if (this.over) { box.remove(); return false; }
     if (ok) {
-      const pts = 15; this.good++; this.gain(pts); this.me.hp = Math.min(this.me.max, this.me.hp + this.me.max * 0.15); if (save.weak[w.id]) { if (!--save.weak[w.id]) delete save.weak[w.id]; }
+      const pts = 15; this.good++; this.gain(pts); this.me.hp = Math.min(this.me.max, this.me.hp + this.me.max * 0.15); this.fix(this.pal.down > 0 ? 0.6 : 0.15); if (save.weak[w.id]) { if (!--save.weak[w.id]) delete save.weak[w.id]; }
       tell('ok', PRAISE[this.good % 3] === 'great' ? 'Great reading!' : PRAISE[this.good % 3] === 'super' ? 'Super!' : 'Amazing!', `+${pts} xu, xe được sửa thêm máu`); card.classList.add('yes'); pic.light('all'); sfx.win(); confetti(); await line(PRAISE[this.good % 3]);
     } else {
       this.gain(3); this.missed.set(w.id, w); save.weak[w.id] = Math.min(3, (save.weak[w.id] || 0) + 1); if (!this.words.some((o) => o.id === w.id)) this.words.splice(Math.min(2, this.words.length), 0, w);
@@ -174,7 +177,7 @@ class Fight {
 
   // ---------- Luật chơi ----------
   tick(dt) {
-    const m = this.me; m.wait -= dt; this.gap -= dt; this.think -= dt; this.safe = Math.max(0, (this.safe || 0) - dt);
+    const m = this.me; m.wait -= dt; this.gap -= dt; this.think -= dt; this.calm -= dt; this.safe = Math.max(0, (this.safe || 0) - dt);
     // Lái
     let ix = this.stick.x, iy = this.stick.y; const k = this.keys, on = (...n) => n.some((x) => k.has(x));
     if (k.size) { const kx = on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA'), ky = on('ArrowDown', 'KeyS') - on('ArrowUp', 'KeyW'), l = Math.hypot(kx, ky); if (l) { ix = kx / l; iy = ky / l; } }
@@ -185,7 +188,7 @@ class Fight {
     // Nòng tự ngắm xe địch gần nhất, ưu tiên xe không bị che
     if (this.think <= 0) {
       this.think = 0.22; this.flow = this.field.flow(m.x, m.y); let best = null, bd = 1e9;
-      for (const f of this.foes) { const d = Math.hypot(f.x - m.x, f.y - m.y); f.near = d; f.clear = d < 900 && this.field.sees(f.x, f.y, m.x, m.y); const s = d + (f.clear ? 0 : 500); if (d < 640 && s < bd) { bd = s; best = f; } } this.mark = best;
+      for (const f of this.foes) { const d = Math.hypot(f.x - m.x, f.y - m.y); f.near = d; f.clear = d < 900 && this.field.sees(f.x, f.y, m.x, m.y); this.pick(f); const s = d + (f.clear ? 0 : 500); if (d < 640 && s < bd) { bd = s; best = f; } } this.mark = best; this.look();
     }
     if (this.mark && this.mark.hp <= 0) this.mark = null;
     let want = m.dir; if (this.mark) { const f = this.mark, d = Math.hypot(f.x - m.x, f.y - m.y) / 820; want = Math.atan2(f.y + (f.vy || 0) * d - m.y, f.x + (f.vx || 0) * d - m.x); }
@@ -194,7 +197,7 @@ class Fight {
     if (this.tips && this.shot && mag > 0) { this.tips.forEach((t) => t.remove()); this.tips = null; save.seen = true; store(); }
     // Xe địch ra trận
     if (this.foes.length < this.most() && this.gap <= 0) this.spawn();
-    for (const f of this.foes) this.foe(f, dt);
+    this.buddy(dt); for (const f of this.foes) this.foe(f, dt);
     // Đạn
     for (const s of this.shells) this.fly(s, dt); this.shells = this.shells.filter((s) => s.life > 0);
     // Nhặt đồ
@@ -209,23 +212,49 @@ class Fight {
     this.foes.push({ id, x: p[0], y: p[1], dir: a, aim: a, hp, max: hp, power: d.power * (1 + 0.09 * g) * save.foe, speed: d.speed * (1 + 0.04 * g), load: d.load * (1 - 0.04 * g) / Math.sqrt(save.foe), twin: d.twin, boss, shields: boss ? 2 : 0, wait: 1.6 + Math.random(), kick: 0, hurt: 0, rad: RAD[id], v: 0, born: 0, side: Math.random() < 0.5 ? 1 : -1, near: 999 });
     this.out++; this.gap = 1.6; if (boss) { this.shake = 0.8; sfx.boom(); }
   }
+  // ---------- Đồng đội ----------
+  // Xe địch nhắm vào bé hoặc đồng đội, ai gần và dễ thấy hơn
+  pick(f) {
+    const p = this.pal; f.tgt = this.me; f.open = f.clear; if (p.down > 0) return;
+    const d = Math.hypot(p.x - f.x, p.y - f.y), see = d < 900 && this.field.sees(f.x, f.y, p.x, p.y); if (d + (see ? 0 : 300) < f.near + (f.clear ? 0 : 300)) { f.tgt = p; f.open = see; }
+  }
+  look() {
+    const p = this.pal; p.near = this.field.sees(p.x, p.y, this.me.x, this.me.y); p.mark = null; let bd = 620;
+    for (const f of this.foes) { const d = Math.hypot(f.x - p.x, f.y - p.y); if (d < bd && this.field.sees(p.x, p.y, f.x, f.y)) { bd = d; p.mark = f; } }
+  }
+  fix(part) { const p = this.pal; if (p.down <= 0 && p.hp >= p.max) return; p.down = 0; p.hp = Math.min(p.max, p.hp + p.max * part); this.pop(p.x, p.y - 56, '+HP', '#8fd0ff'); }
+  buddy(dt) {
+    const p = this.pal, m = this.me; if (p.down > 0) { p.down -= dt; p.v = 0; if (p.down <= 0) this.fix(0.6); return; }
+    p.wait -= dt; p.age += dt; const d = Math.hypot(m.x - p.x, m.y - p.y); let to = null;
+    if (d > 240 || !p.near) p.go = true; else if (d < 165) p.go = false;
+    if (p.go) to = d < 300 && p.near || !this.flow ? [m.x, m.y] : this.field.next(this.flow, p.x, p.y);
+    else if (d < 105) to = [p.x * 2 - m.x, p.y * 2 - m.y + 1]; // nhường đường cho bé
+    else if (p.mark && p.age % 4 < 1.5) { const a = Math.atan2(p.y - m.y, p.x - m.x) + p.side * 0.6; to = [m.x + Math.cos(a) * 170, m.y + Math.sin(a) * 170]; } else if (p.age % 4 > 3.95) p.side = -p.side;
+    let goal = 0; if (to) { const a = Math.atan2(to[1] - p.y, to[0] - p.x); p.dir = toward(p.dir, a, 4.2 * dt); goal = this.spec.speed * (d > 420 ? 1.35 : p.go ? 1.02 : 0.6) * Math.max(0, Math.cos(turn(p.dir, a))); }
+    p.v += (goal - p.v) * Math.min(1, dt * 6); p.x += Math.cos(p.dir) * p.v * dt; p.y += Math.sin(p.dir) * p.v * dt;
+    for (const o of [m, ...this.foes]) { const q = Math.hypot(p.x - o.x, p.y - o.y), need = p.rad + o.rad; if (q < need && q > 0.1) { p.x += (p.x - o.x) / q * (need - q); p.y += (p.y - o.y) / q * (need - q); } }
+    this.field.push(p, p.rad); this.track(p, p.v * dt);
+    const f = p.mark && p.mark.hp > 0 ? p.mark : null; let want = p.dir; if (f) { const t = Math.hypot(f.x - p.x, f.y - p.y) / 820; want = Math.atan2(f.y + (f.vy || 0) * t - p.y, f.x + (f.vx || 0) * t - p.x); }
+    p.aim = toward(p.aim, want, 4 * dt); if (f && p.wait <= 0 && Math.abs(turn(p.aim, want)) < 0.1) { p.wait = this.spec.load * 1.7; this.shoot(p, p.aim, 820, this.spec.power * 0.45, true); }
+  }
   foe(f, dt) {
-    const m = this.me; f.wait -= dt; f.born += dt; f.kick = Math.max(0, f.kick - dt * 5); const d = Math.hypot(m.x - f.x, m.y - f.y), keep = f.boss ? 330 : 270;
-    let to = null; if (d > keep || !f.clear) to = this.flow ? this.field.next(this.flow, f.x, f.y) : [m.x, m.y]; else if (f.born % 5 < 2.2) { const a = Math.atan2(f.y - m.y, f.x - m.x) + f.side * 0.5; to = [m.x + Math.cos(a) * keep, m.y + Math.sin(a) * keep]; } else if (f.born % 5 > 4.95) f.side = -f.side;
+    const p = this.pal, m = f.tgt === p && p.down <= 0 ? p : this.me; f.wait -= dt; f.born += dt; f.kick = Math.max(0, f.kick - dt * 5); const d = Math.hypot(m.x - f.x, m.y - f.y), keep = f.boss ? 330 : 270;
+    let to = null; if (d > keep || !f.open) to = this.flow ? this.field.next(this.flow, f.x, f.y) : [m.x, m.y]; else if (f.born % 5 < 2.2) { const a = Math.atan2(f.y - m.y, f.x - m.x) + f.side * 0.5; to = [m.x + Math.cos(a) * keep, m.y + Math.sin(a) * keep]; } else if (f.born % 5 > 4.95) f.side = -f.side;
     let goal = 0; const ox = f.x, oy = f.y;
     if (to) { const a = Math.atan2(to[1] - f.y, to[0] - f.x); f.dir = toward(f.dir, a, 2.8 * dt); goal = f.speed * (d > 700 ? 1.5 : 1) * Math.max(0, Math.cos(turn(f.dir, a))); }
     f.v += (goal - f.v) * Math.min(1, dt * 5); f.x += Math.cos(f.dir) * f.v * dt; f.y += Math.sin(f.dir) * f.v * dt;
     for (const o of this.foes) if (o !== f) { const q = Math.hypot(f.x - o.x, f.y - o.y), need = f.rad + o.rad + 8; if (q < need && q > 0.1) { f.x += (f.x - o.x) / q * (need - q) * 0.5; f.y += (f.y - o.y) / q * (need - q) * 0.5; } }
     this.field.push(f, Math.min(40, f.rad)); this.track(f, f.v * dt); f.vx = (f.x - ox) / dt; f.vy = (f.y - oy) / dt;
-    const a = Math.atan2(m.y - f.y, m.x - f.x); f.aim = toward(f.aim, f.clear || d < 500 ? a : f.dir, 1.9 * dt);
+    const a = Math.atan2(m.y - f.y, m.x - f.x); f.aim = toward(f.aim, f.open || d < 500 ? a : f.dir, 1.9 * dt);
     // Chỉ bắn khi đang ở trong màn hình của bé, để bé không bị trúng đạn từ chỗ không thấy
-    if (f.wait <= 0 && f.clear && d < 600 && Math.abs(f.x - this.cam.x) < this.W / 2 && Math.abs(f.y - this.cam.y) < H / 2 && Math.abs(turn(f.aim, a)) < 0.14) { f.wait = f.load * rand(0.9, 1.25); const e = rand(-0.11, 0.11); if (f.twin) for (const s of [-1, 1]) this.shoot(f, f.aim + e, 400, f.power, false, s * 8); else this.shoot(f, f.aim + e, f.boss ? 340 : 400, f.power, false); }
+    // calm: các xe địch bắn lần lượt, để 7 xe cùng lúc vẫn né được
+    if (f.wait <= 0 && this.calm <= 0 && f.open && d < 600 && Math.abs(f.x - this.cam.x) < this.W / 2 && Math.abs(f.y - this.cam.y) < H / 2 && Math.abs(turn(f.aim, a)) < 0.14) { this.calm = 0.7; f.wait = f.load * rand(0.9, 1.25); const e = rand(-0.11, 0.11); if (f.twin) for (const s of [-1, 1]) this.shoot(f, f.aim + e, 400, f.power, false, s * 8); else this.shoot(f, f.aim + e, f.boss ? 340 : 400, f.power, false); }
   }
   shoot(t, a, v, power, mine, side = 0) {
     const l = gunLen(t.id) + 4, x = t.x + Math.cos(a) * l - Math.sin(a) * side, y = t.y + Math.sin(a) * l + Math.cos(a) * side; t.kick = 1;
-    this.shells.push({ x: t.x + Math.cos(a) * t.rad * 0.7 - Math.sin(a) * side, y: t.y + Math.sin(a) * t.rad * 0.7 + Math.cos(a) * side, a, v, power, mine, life: mine ? 0.95 : 1.9, big: t.boss ? 1.9 : mine ? 1.15 : 1 });
+    this.shells.push({ x: t.x + Math.cos(a) * t.rad * 0.7 - Math.sin(a) * side, y: t.y + Math.sin(a) * t.rad * 0.7 + Math.cos(a) * side, a, v, power, mine, life: mine ? 0.95 : 1.9, big: t.boss ? 1.9 : t === this.me ? 1.15 : 1 });
     this.puffs.push({ x, y, t: 0, life: 0.13, r: t.boss ? 40 : 24, flash: true, a }); for (let i = 0; i < 4; i++) this.puffs.push({ x, y, vx: Math.cos(a) * rand(20, 90) + rand(-20, 20), vy: Math.sin(a) * rand(20, 90) + rand(-20, 20), t: 0, life: rand(0.3, 0.6), r: rand(7, 13), c: '#d9d4c8' });
-    if (mine) sfx.shoot(); else sfx.enemy(); if (mine) this.shake = Math.max(this.shake, 0.12);
+    if (t === this.me) sfx.shoot(); else sfx.enemy(); if (t === this.me) this.shake = Math.max(this.shake, 0.12);
   }
   fly(s, dt) {
     s.life -= dt; const n = Math.ceil(s.v * dt / 14);
@@ -234,6 +263,7 @@ class Fight {
       const o = this.field.things.find((t) => t.stop && gapTo(t, s.x, s.y) < 4); if (o) { s.life = 0; this.spark(s.x, s.y, '#ffd98a', 6); if (o.hp && --o.hp <= 0) this.smash(o); else sfx.tick(); return; }
       if (s.mine) { const f = this.foes.find((f) => Math.hypot(f.x - s.x, f.y - s.y) < f.rad + 5); if (f) { s.life = 0; this.hit(f, s.power, s.x, s.y); return; } }
       else if (Math.hypot(this.me.x - s.x, this.me.y - s.y) < this.me.rad) { s.life = 0; if (this.safe) return; this.me.hp -= s.power; this.me.hurt = 1; this.shake = 0.45; sfx.hurt(); this.spark(s.x, s.y, '#ff9d6b', 9); this.pop(this.me.x, this.me.y - 46, '-' + Math.round(s.power), '#ff8a7a'); this.paint(); return; }
+      else if (this.pal.down <= 0 && Math.hypot(this.pal.x - s.x, this.pal.y - s.y) < this.pal.rad) { const p = this.pal; s.life = 0; p.hp -= s.power; p.hurt = 1; sfx.clang(); this.spark(s.x, s.y, '#9fd4ff', 8); if (p.hp <= 0) { p.hp = 0; p.down = 15; this.blast(p.x, p.y, 0.8); this.pop(p.x, p.y - 60, 'Fix me!', '#8fd0ff'); } return; } // hỏng thì đợi 15 giây, hoặc bé đọc đúng là sửa ngay
     }
   }
   smash(o) {
@@ -261,7 +291,7 @@ class Fight {
   }
   track(t, d) { t.roll = (t.roll || 0) + Math.abs(d); if (t.roll < 13) return; t.roll = 0; this.marks.push({ x: t.x, y: t.y, a: t.dir, w: t.rad * 0.55, t: 0 }); if (this.marks.length > 240) this.marks.shift(); }
   fx(dt) {
-    const m = this.me; m.kick = Math.max(0, m.kick - dt * 6); m.hurt = Math.max(0, m.hurt - dt * 4); this.shake = Math.max(0, this.shake - dt * 1.8); for (const f of this.foes) f.hurt = Math.max(0, f.hurt - dt * 5);
+    const m = this.me; m.kick = Math.max(0, m.kick - dt * 6); m.hurt = Math.max(0, m.hurt - dt * 4); const p = this.pal; p.kick = Math.max(0, p.kick - dt * 6); p.hurt = Math.max(0, p.hurt - dt * 4); if (p.down > 0 && Math.random() < dt * 7) this.puffs.push({ x: p.x + rand(-12, 12), y: p.y - 6, vx: rand(-12, 12), vy: -45, t: 0, life: rand(0.8, 1.3), r: rand(12, 22), c: '#55504c' }); this.shake = Math.max(0, this.shake - dt * 1.8); for (const f of this.foes) f.hurt = Math.max(0, f.hurt - dt * 5);
     for (const b of this.bits) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - 3 * dt; b.vy *= 1 - 3 * dt; b.r += b.vr * dt; } this.bits = this.bits.filter((b) => b.t < b.life);
     for (const p of this.puffs) { p.t += dt; if (p.t > 0 && p.vx) { p.x += p.vx * dt; p.y += p.vy * dt; } } this.puffs = this.puffs.filter((p) => p.t < p.life);
     for (const p of this.pops) p.t += dt; this.pops = this.pops.filter((p) => p.t < 0.9); for (const k of this.marks) k.t += dt; this.marks = this.marks.filter((k) => k.t < 9); for (const i of this.items) i.t += dt; if (this.scars.length > 14) this.scars.shift();
@@ -282,10 +312,14 @@ class Fight {
     // Xe
     const tank = (t) => { g.fillStyle = 'rgba(0,0,0,.3)'; g.save(); g.translate(t.x + 6, t.y + 9); g.rotate(t.dir); g.beginPath(); g.ellipse(0, 0, t.rad * 1.75, t.rad * 0.85, 0, 0, 7); g.fill(); g.restore(); const j = t.hurt ? Math.sin(this.t * 70) * 3 * t.hurt : 0; if (t.born < 0.4) g.globalAlpha = t.born / 0.4; drawTank(g, t.id, t.x + j, t.y, t.dir, t.aim, t.kick); g.globalAlpha = 1; };
     for (const f of this.foes) if (seen(f, 150)) tank(f);
+    const p = this.pal; if (seen(p, 150)) {
+      g.strokeStyle = p.down > 0 ? 'rgba(160,170,180,.5)' : 'rgba(90,184,255,.75)'; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, 66, 0, 7); g.stroke(); g.save(); if (p.down > 0) g.filter = 'brightness(.5)'; tank(p); g.restore();
+      const y = p.y - 84; g.fillStyle = '#1a1c22'; g.fillRect(p.x - 38, y - 3, 76, 12); g.fillStyle = p.down > 0 ? '#9aa4ae' : '#5ab8ff'; g.fillRect(p.x - 35, y, 70 * (p.down > 0 ? 1 - p.down / 15 : clamp(p.hp / p.max, 0, 1)), 6);
+    }
     if (!m.dead) { if (!this.safe || Math.sin(this.t * 22) > -0.3) tank(m); g.strokeStyle = 'rgba(120,255,140,.55)'; g.lineWidth = 3; g.beginPath(); g.arc(m.x, m.y, 70, 0, 7); g.stroke(); }
     if (this.mark && this.on) { const f = this.mark, r = f.rad + 20 + Math.sin(this.t * 6) * 3; g.strokeStyle = '#ff4a3d'; g.lineWidth = 4; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.785; g.beginPath(); g.arc(f.x, f.y, r, a - 0.35, a + 0.35); g.stroke(); } }
     for (const q of this.shells) { g.save(); g.translate(q.x, q.y); g.rotate(q.a); g.scale(q.big, q.big); g.fillStyle = q.mine ? 'rgba(255,214,110,.4)' : 'rgba(255,90,60,.4)'; g.beginPath(); g.ellipse(-14, 0, 17, 4, 0, 0, 7); g.fill(); g.fillStyle = q.mine ? '#3a3223' : '#5b1712'; g.beginPath(); g.roundRect(-9, -5, 20, 10, [2, 6, 6, 2]); g.fill(); g.fillStyle = q.mine ? '#ffd35a' : '#ff5a45'; g.beginPath(); g.roundRect(-7, -3, 16, 6, [1, 4, 4, 1]); g.fill(); g.restore(); }
-    for (const o of this.field.things) if (o.top && seen(o, 130)) { const hide = Math.hypot(o.x - m.x, o.y - m.y) < o.dw * 0.55 || this.foes.some((f) => Math.hypot(o.x - f.x, o.y - f.y) < o.dw * 0.5); if (hide) g.globalAlpha = 0.62; thing(o); g.globalAlpha = 1; }
+    for (const o of this.field.things) if (o.top && seen(o, 130)) { const hide = Math.hypot(o.x - m.x, o.y - m.y) < o.dw * 0.55 || Math.hypot(o.x - p.x, o.y - p.y) < o.dw * 0.5 || this.foes.some((f) => Math.hypot(o.x - f.x, o.y - f.y) < o.dw * 0.5); if (hide) g.globalAlpha = 0.62; thing(o); g.globalAlpha = 1; }
     for (const f of this.foes) if (seen(f, 150) && (f.hp < f.max || f.boss)) { const w = f.boss ? 170 : 74, y = f.y - f.rad - 34; g.fillStyle = '#1a1c22'; g.fillRect(f.x - w / 2 - 3, y - 3, w + 6, 14); g.fillStyle = f.hp / f.max > 0.4 ? '#ff5a45' : '#ffb02e'; g.fillRect(f.x - w / 2, y, w * clamp(f.hp / f.max, 0, 1), 8); if (f.boss) { g.fillStyle = '#1a1c22'; for (const q of [1, 2]) g.fillRect(f.x - w / 2 + w * q / 3 - 1.5, y, 3, 8); } }
     for (const p of this.puffs) { if (p.t < 0 || !seen(p, 120)) continue; const u = p.t / p.life; if (p.ring) { g.globalAlpha = 1 - u; g.strokeStyle = '#fff0b8'; g.lineWidth = 10 * (1 - u) + 1; g.beginPath(); g.arc(p.x, p.y, p.r * (0.3 + u), 0, 7); g.stroke(); } else if (p.flash) { g.globalAlpha = 1 - u * 0.6; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillStyle = '#ff9a2e'; g.beginPath(); g.ellipse(p.r * 0.5, 0, p.r, p.r * 0.45, 0, 0, 7); g.fill(); g.fillStyle = '#fff3b8'; g.beginPath(); g.ellipse(p.r * 0.3, 0, p.r * 0.6, p.r * 0.26, 0, 0, 7); g.fill(); g.restore(); } else { g.globalAlpha = (1 - u) * 0.9; g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.r * (0.5 + u * 0.7), 0, 7); g.fill(); } } g.globalAlpha = 1;
     for (const b of this.bits) { g.save(); g.globalAlpha = clamp((b.life - b.t) * 5, 0, 1); g.translate(b.x, b.y); g.rotate(b.r); g.fillStyle = b.c; g.fillRect(-b.s / 2, -b.s / 2, b.s, b.s); g.restore(); }
@@ -297,7 +331,7 @@ class Fight {
     const c = this.mini; if (!c || !this.ground) return; const k = c.width / MAP_W;
     if (all || !this.mbg) { const b = this.mbg = document.createElement('canvas'); b.width = c.width; b.height = c.height; const q = b.getContext('2d'); q.scale(k, k); this.field.drawGround(q, this.ground, 0, 0, MAP_W, MAP_H); for (const o of this.field.things) if (o.solid) { q.fillStyle = o.kind === 'tree' ? '#1f5a2a' : '#3b3a3a'; q.beginPath(); q.arc(o.x, o.y, Math.max(26, o.hw), 0, 7); q.fill(); } }
     const g = c.getContext('2d'); g.drawImage(this.mbg, 0, 0); const dot = (t, r, col) => { g.fillStyle = '#111'; g.beginPath(); g.arc(t.x * k, t.y * k, r + 2.5, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(t.x * k, t.y * k, r, 0, 7); g.fill(); };
-    g.strokeStyle = '#ffffffaa'; g.lineWidth = 2; g.strokeRect((this.cam.x - this.W / 2) * k, (this.cam.y - H / 2) * k, this.W * k, H * k); for (const f of this.foes) dot(f, f.boss ? 10 : 6, f.boss ? '#b45cff' : '#ff4a3d'); dot(this.me, 7, '#7dff8f');
+    g.strokeStyle = '#ffffffaa'; g.lineWidth = 2; g.strokeRect((this.cam.x - this.W / 2) * k, (this.cam.y - H / 2) * k, this.W * k, H * k); for (const f of this.foes) dot(f, f.boss ? 10 : 6, f.boss ? '#b45cff' : '#ff4a3d'); dot(this.pal, 6, this.pal.down > 0 ? '#9aa4ae' : '#5ab8ff'); dot(this.me, 7, '#7dff8f');
   }
 
 }
