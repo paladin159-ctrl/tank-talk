@@ -35,6 +35,30 @@ const LONG = ['ay', 'ee', 'igh', 'oa', 'oo', 'yoo', 'uu', 'ar', 'or', 'er'];
 // Khối "đinh" của bài: nguyên âm dài, nguyên âm + r, và chữ e câm đi kèm
 const isTeam = (w, i) => LONG.includes(w.snd[i]) && !['r', 'y'].includes(w.parts[i]) || w.parts[i] === 'e' && w.snd[i] === '';
 
+// Nghĩa tiếng Việt, hiện dưới từ khi bé đọc
+const MEAN = {
+  face: 'mặt', tape: 'băng dính', cave: 'hang động', game: 'trò chơi', flame: 'ngọn lửa', cake: 'bánh kem', cage: 'cái lồng', frame: 'khung hình',
+  chain: 'dây xích', pail: 'cái xô', mail: 'thư', paint: 'sơn, vẽ màu', nail: 'cái đinh, móng tay', sail: 'cánh buồm', brain: 'bộ não', snail: 'con ốc sên',
+  day: 'ngày', pray: 'cầu nguyện', ray: 'tia nắng', hay: 'cỏ khô', play: 'chơi', tray: 'cái khay', say: 'nói', clay: 'đất sét',
+  wheel: 'bánh xe', cheese: 'phô mai', bee: 'con ong', tree: 'cái cây', queen: 'nữ hoàng', feet: 'bàn chân', seeds: 'hạt giống', beet: 'củ dền',
+  leaf: 'chiếc lá', tea: 'trà', bead: 'hạt cườm', seal: 'con hải cẩu', peach: 'quả đào', meat: 'thịt', eat: 'ăn', beans: 'hạt đậu',
+  key: 'chìa khoá', turkey: 'con gà tây', valley: 'thung lũng', honey: 'mật ong', monkey: 'con khỉ', money: 'tiền', jersey: 'áo thể thao', chimney: 'ống khói',
+  pipe: 'cái ống', lime: 'quả chanh xanh', fire: 'lửa', mice: 'những con chuột', kite: 'con diều', knife: 'con dao', tire: 'lốp xe', hive: 'tổ ong',
+  die: 'chết', fried: 'được chiên, rán', pie: 'bánh nướng', tie: 'cà vạt', fries: 'khoai tây chiên', tied: 'đã buộc', potpie: 'bánh nướng nhân thịt', flies: 'những con ruồi',
+  sight: 'cảnh, tầm nhìn', night: 'ban đêm', lightning: 'tia chớp', bright: 'sáng chói', high: 'cao', light: 'ánh sáng, đèn', thigh: 'đùi', knight: 'hiệp sĩ',
+  bone: 'khúc xương', rose: 'hoa hồng', rope: 'dây thừng', hole: 'cái lỗ', cone: 'hình nón', globe: 'quả địa cầu', vote: 'bỏ phiếu', robe: 'áo choàng',
+  boat: 'con thuyền', toast: 'bánh mì nướng', soap: 'xà phòng', coal: 'than đá', road: 'con đường', moat: 'hào nước quanh lâu đài', coach: 'huấn luyện viên', coat: 'áo khoác',
+  bow: 'cái nơ', blow: 'thổi', snow: 'tuyết', bowl: 'cái bát', mow: 'cắt cỏ', glow: 'phát sáng', grow: 'lớn lên', crow: 'con quạ',
+  cube: 'khối vuông', prunes: 'mận khô', flute: 'cây sáo', dune: 'đồi cát', tube: 'cái ống, tuýp', mule: 'con la',
+  blue: 'màu xanh dương', tissue: 'khăn giấy', fuel: 'nhiên liệu', clue: 'manh mối', statue: 'bức tượng', glue: 'keo dán',
+  juice: 'nước ép', fruit: 'trái cây', swimsuit: 'đồ bơi', bruise: 'vết bầm', cruise: 'chuyến đi tàu biển', suit: 'bộ com lê',
+  car: 'xe ô tô', bar: 'thanh, quầy bar', far: 'xa', part: 'một phần', hard: 'cứng, khó', start: 'bắt đầu', arm: 'cánh tay', jar: 'cái lọ', dark: 'tối', farm: 'nông trại', mark: 'dấu, điểm số', star: 'ngôi sao', yard: 'cái sân', spark: 'tia lửa', yarn: 'cuộn len',
+  corn: 'ngô, bắp', for: 'cho, dành cho', or: 'hoặc', born: 'được sinh ra', north: 'phía bắc', horse: 'con ngựa', torn: 'bị rách', short: 'ngắn, thấp', story: 'câu chuyện', sort: 'phân loại', storm: 'cơn bão', force: 'sức mạnh, lực', horn: 'cái sừng, cái còi', form: 'hình dạng, mẫu đơn', york: 'York, tên một thành phố',
+  her: 'cô ấy, của cô ấy', verb: 'động từ', herd: 'đàn gia súc', perm: 'tóc uốn xoăn', fern: 'cây dương xỉ', term: 'học kỳ', bert: 'Bert, tên một bạn trai', perch: 'đậu trên cành', germ: 'vi trùng', clerk: 'nhân viên văn phòng', jerk: 'giật mạnh', stern: 'nghiêm khắc', per: 'mỗi, trên mỗi', serve: 'phục vụ', nerve: 'dây thần kinh',
+  bird: 'con chim', girl: 'bé gái', first: 'đầu tiên', third: 'thứ ba', sir: 'thưa ông, thưa ngài', shirt: 'áo sơ mi', dirt: 'đất bẩn', birth: 'sự ra đời', firm: 'chắc chắn', stir: 'khuấy', skirt: 'chân váy', whirl: 'xoay tít', thirst: 'cơn khát', twirl: 'xoay tròn', flirt: 'trêu đùa, tán tỉnh',
+  nurse: 'y tá', turn: 'rẽ, xoay', fur: 'bộ lông thú', hurt: 'đau', church: 'nhà thờ', purse: 'ví, túi xách', burst: 'nổ tung', burn: 'đốt, cháy', curve: 'đường cong', curb: 'lề đường', urge: 'thúc giục', curl: 'lọn tóc xoăn', surf: 'lướt sóng', blur: 'mờ, nhoè', burnt: 'bị cháy',
+};
+
 // Tách một từ bất kỳ (phụ huynh tự nhập) thành các âm
 const CHUNK = /igh|tch|dge|ar|or|er|ir|ur|sh|ch|th|wh|ph|ck|ng|qu|ee|ea|ai|ay|oa|oo|ow|ou|oi|oy|ue|ui|ie|ey|ll|ss|ff|zz|(?:se|ve|ce|ge)$|[a-z']/gi;
 const splitWord = (w) => { const known = ALL.find((x) => x.id === w.toLowerCase()); return known || word((w.match(CHUNK) || [w]).join('|')); };
@@ -79,4 +103,4 @@ const PART_COST = [60, 120, 220, 360, 550];
 // Câu thoại thu sẵn: tên file -> nội dung
 const LINES = { go: "Let's go! Find the enemy tanks!", listen: 'Listen!', turn: 'Your turn!', more: 'Listen again.', great: 'Great reading!', super: 'Super!', wow: 'Wow! Amazing!', good: 'Good try!', boss: 'Uh oh! A giant tank is coming!', win: 'You did it! Well done!', again: "Good try! Let's play again!", newtank: 'Yay! A new tank!', tank: 'I am your tank. Drive me, and shoot!', stronger: 'Now I am stronger!' };
 
-if (typeof module !== 'undefined') module.exports = { ALL, LINES, LIST, LESSONS, soundsLike, phon, splitWord };
+if (typeof module !== 'undefined') module.exports = { ALL, MEAN, LINES, LIST, LESSONS, soundsLike, phon, splitWord };

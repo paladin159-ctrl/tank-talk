@@ -9,6 +9,7 @@
 
 ## Từ và giọng
 - Danh sách từ: `SOUNDS`, nhóm bài: `LESSONS`. Dấu `|` tách từng âm, `c=s` là viết c đọc /s/, `e=` là chữ câm.
+- Nghĩa tiếng Việt: `MEAN` trong `words.js`. Từ ba mẹ tự nhập thì ghi nghĩa trong ngoặc: `ship (con tàu)`.
 - Thêm từ mới thì chạy `node tools/make-voices.mjs` để thu giọng. Âm chưa có thì khai báo thêm trong `CON`/`VOW` của file đó.
 - Chữ và khối chữ: `www/letters.js` (vẽ bằng nét, không dùng font).
 - Nghe bé đọc: `www/ears.js`, micro Android ở `Ears.kt`. Máy nhận giọng là Vosk, chạy trong máy. Mỗi xấp chỉ 18 từ để nghe chắc hơn (`deal` trong `game.js`).

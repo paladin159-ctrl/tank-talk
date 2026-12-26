@@ -109,7 +109,7 @@ class Fight {
   pause() {
     if (this.over || !this.on) return; this.freeze(); Ears.close(); hush();
     const list = el('div', 'again'), acts = el('div', 'acts');
-    for (const w of [...this.missed.values()].slice(-6)) { const pic = wordImage(w), b = btn('listen', '', () => teach(w, pic.light)); b.append(pic); b.insertAdjacentHTML('beforeend', I.speaker); b.setAttribute('aria-label', 'Listen: ' + w.show); list.append(b); }
+    for (const w of [...this.missed.values()].slice(-6)) { const pic = wordImage(w), b = btn('listen', '', () => teach(w, pic.light)); const m = el('small'); m.textContent = meaning(w); b.append(pic, m); b.insertAdjacentHTML('beforeend', I.speaker); b.setAttribute('aria-label', 'Listen: ' + w.show); list.append(b); }
     acts.append(btn('big', 'Home<small>Thoát</small>', () => { this.quit(); home(); }), btn('big', 'New map<small>Đổi bản đồ</small>', () => battle()), btn('big go', `${I.play}<span>Go on<small>Chơi tiếp</small></span>`, () => { hush(); this.uncover(); this.on = true; }));
     this.over_('', el('h2', '', 'Paused'), el('p', 'vi', `Con đã bắn ${this.done} xe, đọc đúng ${this.good} từ.${this.missed.size ? ' Bấm để nghe lại:' : ''}`), this.missed.size ? list : null, acts);
   }
@@ -121,7 +121,7 @@ class Fight {
   async read(x, y, why = '') {
     const w = this.nextWord(), box = el('div', 'read'), card = el('div', 'rcard'), pic = wordImage(w, 4), say = el('div', 'say', `<span class="mi">${I.mic}</span><b>Listen!</b><small>Con nghe nhé</small>`), dots = el('div', 'dots', '<i></i><i></i><i></i>');
     const sx = (x - this.cam.x) / this.W + 0.5, sy = (y - this.cam.y) / H + 0.5; card.style.setProperty('--ox', (clamp(sx, 0.05, 0.95) - 0.5) * 100 + 'vw'); card.style.setProperty('--oy', (clamp(sy, 0.05, 0.95) - 0.5) * 100 + 'vh');
-    if (why) card.append(el('p', 'vi', why)); card.append(pic, say, dots); box.append(card); this.s.append(box); preload(w); sfx.pop(); await wait(520);
+    if (why) card.append(el('p', 'vi', why)); const vn = meaning(w), mean = el('div', 'mean'); mean.textContent = vn; card.append(...[pic, vn && mean, say, dots].filter(Boolean)); box.append(card); this.s.append(box); preload(w); sfx.pop(); await wait(520);
     const tell = (cls, a, b) => { say.className = 'say ' + cls; $('b', say).textContent = a; $('small', say).textContent = b; };
     let ok = false;
     for (let n = 0; n < 3 && !ok && !this.over;) {

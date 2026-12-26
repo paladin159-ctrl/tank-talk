@@ -43,17 +43,23 @@ class Ears(private val ctx: Context, private val send: (JSONObject) -> Unit) {
         model ?: run {
             say(id, "loading")
             LibVosk.setLogLevel(LogLevel.WARNINGS)
-            val dir = File(ctx.filesDir, "model"); val mark = File(ctx.filesDir, "model.ok")
-            if (!mark.exists()) { dir.deleteRecursively(); copy("model", dir); mark.writeText("0.15") }
-            Model(dir.path).also { model = it }
+            val dir = File(ctx.filesDir, "model"); val mark = File(ctx.filesDir, "model.ok2")
+            val fresh = { mark.delete(); dir.deleteRecursively(); copy("model", dir); save(mark) { it.write("0.15".toByteArray()) } }
+            // Máy tắt ngang lúc đang chép thì file bị rỗng: mở không được thì chép lại một lần
+            val had = mark.length() > 0; if (!had) fresh()
+            val m = try { Model(dir.path) } catch (e: java.io.IOException) { if (!had) throw e; fresh(); Model(dir.path) }
+            m.also { model = it }
         }
     }
 
     private fun copy(from: String, to: File) {
         val kids = ctx.assets.list(from).orEmpty()
-        if (kids.isEmpty()) ctx.assets.open(from).use { i -> to.outputStream().use { i.copyTo(it) } }
+        if (kids.isEmpty()) ctx.assets.open(from).use { i -> save(to) { i.copyTo(it) } }
         else { to.mkdirs(); kids.forEach { copy("$from/$it", File(to, it)) } }
     }
+
+    /** Ghi xong thì ép xuống bộ nhớ thật, để mất điện cũng không ra file rỗng. */
+    private fun save(to: File, fill: (java.io.OutputStream) -> Unit) = java.io.FileOutputStream(to).use { fill(it); it.fd.sync() }
 
     @SuppressLint("MissingPermission") // MainActivity đã xin quyền trước khi gọi
     private fun run(id: Int, grammar: String) {

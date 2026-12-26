@@ -20,7 +20,10 @@ function home() {
 // Nút dành cho phụ huynh: giữ một giây
 function hold(b, fn) { let t = 0; b.setAttribute('aria-label', 'Phụ huynh: giữ để mở'); b.onclick = null; b.onpointerdown = () => { b.classList.add('on'); t = setTimeout(() => { b.classList.remove('on'); fn(); }, 900); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => { clearTimeout(t); b.classList.remove('on'); }; return b; }
 
-const customPool = () => [...new Map(save.custom.split(/[\s,;]+/).filter((w) => /^[a-z']+$/i.test(w)).map((w) => [w.toLowerCase(), splitWord(w)])).values()];
+// Từ ba mẹ tự nhập. Có thể kèm nghĩa trong ngoặc: ship (con tàu)
+const customMean = (id) => { const m = [...save.custom.matchAll(/([a-z']+)\s*\(([^)]*)\)/gi)].find((x) => x[1].toLowerCase() === id); return m && m[2].trim(); };
+const meaning = (w) => customMean(w.id) || (Object.hasOwn(MEAN, w.id) ? MEAN[w.id] : '');
+const customPool = () => [...new Map(save.custom.replace(/\([^)]*(\)|$)/g, ' ').split(/[\s,;]+/).filter((w) => /^[a-z']+$/i.test(w)).map((w) => [w.toLowerCase(), splitWord(w)])).values()];
 
 function garage(at = save.tank) {
   const t = TANKS[at - 1], own = save.owned.includes(at), can = save.coins >= t.price, stage = el('div', 'podium' + (own ? '' : ' dim')), info = el('div', 'tinfo', `<h2>${t.name}<small>${t.vi}</small></h2>`); stage.append(tankPic(at));
@@ -49,14 +52,14 @@ function settings() {
   const less = el('div', 'opt wide', '<h3>Bài đang học</h3>'), chips = el('div', 'chips');
   for (const l of LESSONS) { const on = !save.off.includes(l.id), b = btn('chip' + (on ? ' on' : ''), `<span>${l.name}</span>`, () => { if (on && save.off.length >= LESSONS.length - 1) return jolt(b); save.off = on ? [...save.off, l.id] : save.off.filter((x) => x !== l.id); store(); settings(); }); b.append(...l.teams.map((t) => wordImage(teamWord(t)))); b.setAttribute('aria-pressed', on); chips.append(b); }
   less.append(chips, el('p', '', 'Bấm để bật hoặc tắt. Từ trong game lấy ngẫu nhiên từ các bài đang bật.'));
-  const words = el('div', 'opt wide', '<h3>Bài của con (tự nhập từ)</h3>'), area = el('textarea'), msg = el('p', '', 'Gõ các từ cách nhau bằng dấu cách, từ 2 từ trở lên, rồi chọn “Bài của con” ở mục Từ để chơi.');
-  area.value = save.custom; area.spellcheck = false; area.placeholder = 'ship shop fish chip…';
+  const words = el('div', 'opt wide', '<h3>Bài của con (tự nhập từ)</h3>'), area = el('textarea'), msg = el('p', '', 'Gõ các từ cách nhau bằng dấu cách, từ 2 từ trở lên. Muốn hiện nghĩa thì ghi trong ngoặc sau từ: ship (con tàu). Rồi chọn “Bài của con” ở mục Từ để chơi.');
+  area.value = save.custom; area.spellcheck = false; area.placeholder = 'ship (con tàu) shop (cửa hàng)…';
   area.oninput = async () => {
     save.custom = area.value.slice(0, 2000); store(); const list = customPool(), v = await loadVocab(), bad = v ? list.filter((w) => !v.has(w.id)).map((w) => w.show) : [];
     msg.textContent = bad.length ? `Máy không biết từ: ${bad.join(', ')}. Máy không chấm được các từ này, hãy bỏ đi.` : `${list.length} từ.`; msg.className = bad.length ? 'warn' : '';
   };
   words.append(area, msg);
-  const weak = Object.keys(save.weak), hard = el('div', 'opt', `<h3>Từ con đọc chưa chắc</h3><p>${weak.length ? weak.join(', ') + '. Game sẽ cho con gặp lại các từ này nhiều hơn.' : 'Chưa có từ nào.'}</p>`);
+  const weak = Object.keys(save.weak), hard = el('div', 'opt', `<h3>Từ con đọc chưa chắc</h3><p>${weak.length ? weak.map((id) => { const m = meaning({ id }); return id + (m ? ` (${m.replace(/[<&]/g, '')})` : ''); }).join('; ') + '. Game sẽ cho con gặp lại các từ này nhiều hơn.' : 'Chưa có từ nào.'}</p>`);
   const up = el('div', 'opt', '<h3>Phiên bản</h3>'), st = el('p', 'upd', (native && native.version ? native.version() : 'web')); if (native && native.checkUpdate) up.append(btn('pill', news ? 'Cập nhật ngay' : 'Kiểm tra bản mới', () => (news ? native.installUpdate() : native.checkUpdate()))); up.append(st);
   const reset = el('div', 'opt', '<h3>Chơi lại từ đầu</h3>'); let sure = false;
   reset.append(btn('pill', 'Xoá xu và xe', (b) => { if (!sure) { sure = true; b.textContent = 'Bấm lần nữa để xoá hết'; return; } Object.assign(save, JSON.parse(JSON.stringify(FRESH))); store(); home(); }));
