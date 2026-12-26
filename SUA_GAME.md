@@ -1,0 +1,30 @@
+# Tank Talk: sửa và phát hành
+
+## Luật chơi (trong `www/words.js`)
+- Không chia màn. Mỗi lần bấm Play là một vùng ngẫu nhiên (`LANDS`, 6 vùng, mỗi vùng 2 nền), cây, đá, nhà xếp ngẫu nhiên, từ rút ngẫu nhiên. Chơi đến khi thoát, xu lưu ngay.
+- `STEPS = [0, 6, 15, 27]`: bắn được 6 xe thì địch ra 2 chiếc cùng lúc, 15 xe thì 3, 27 xe thì 4. `BOSS_EVERY = 12`: cứ 12 xe có một xe trùm (3 lớp giáp, mỗi lớp đọc một từ).
+- Xe địch nổ: máy đọc trước, bé đọc theo, tối đa 3 lần rồi chơi tiếp. Đúng +15 xu và sửa máu, chưa đúng +3 xu và từ đó quay lại sau.
+- Hết máu không thua: đọc một từ để sửa xe, địch bớt đông (`fallen` trong `game.js`).
+- Giá và sức mạnh xe: `TANKS`, `PARTS`, `PART_COST`. Sức xe địch: `FOES` trong `game.js`.
+
+## Từ và giọng
+- Danh sách từ: `SOUNDS`, nhóm bài: `LESSONS`. Dấu `|` tách từng âm, `c=s` là viết c đọc /s/, `e=` là chữ câm.
+- Thêm từ mới thì chạy `node tools/make-voices.mjs` để thu giọng. Âm chưa có thì khai báo thêm trong `CON`/`VOW` của file đó.
+- Chữ và khối chữ: `www/letters.js` (vẽ bằng nét, không dùng font).
+- Nghe bé đọc: `www/ears.js`, micro Android ở `Ears.kt`. Máy nhận giọng là Vosk, chạy trong máy. Mỗi xấp chỉ 18 từ để nghe chắc hơn (`deal` trong `game.js`).
+
+## Bản đồ và hình
+- Bản đồ: `www/field.js` (rộng 3200×1800, ảnh nền lật gương 2×2).
+- Ảnh gốc: `art/raw/sheets.png` (xe, đồ vật), `art/raw/maps1.png`, `maps2.png` (nền). Thay xong chạy `node tools/make-art.mjs`.
+
+## Chạy thử
+- `node tools/serve.mjs 8130` rồi mở http://localhost:8130
+- Bé máy tự chơi trên web: `node tools/e2e.mjs <thư mục ảnh> http://localhost:8130/ 0 tap`. Số `0` là số xe coi như đã bắn: để 11 thì gặp trùm ngay, 30 thì khó nhất. Đổi `tap` thành `mic` để thử bằng giọng (cần `node tools/make-voices.mjs --test` một lần).
+- Máy ảo Android: `tools/e2e-android.mjs`. Đo độ chính xác khi nghe: `tools/bench.mjs`.
+
+## Phát hành
+- Android: `publish.ps1 -Notes "Có gì mới"` tạo `dist\TankTalk.apk` và `dist\version.json`, rồi `gh release create v1.0.N dist\version.json dist\TankTalk.apk --repo paladin159-ctrl/tank-talk --latest`
+- Mã nguồn: `node tools/push-source.mjs "Có gì mới"`
+- Web: `node tools/make-web.mjs` (thêm `--publish` để đưa lên mạng).
+- Các công cụ dùng lại `sharp` và Kokoro của thư mục `EnglishTown` bên cạnh; `vendor/` dựng lại bằng `tools/prepare.mjs`.
+- **Sao lưu `signing.keystore` và `keystore.properties`.** Mất hai file này thì máy đã cài không cập nhật được nữa. Không đưa lên GitHub.

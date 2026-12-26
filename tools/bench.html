@@ -1,0 +1,35 @@
+<!DOCTYPE html><meta charset="utf-8"><title>bench</title>
+<script src="/words.js"></script><script src="/letters.js"></script><script src="/ears.js"></script>
+<script>
+// Mỗi từ được "đọc" bằng giọng máy khi màn hình đang hỏi một từ. right: bắn đúng, wrong: bắn nhầm, none: không bắn.
+// absent: từ đọc KHÔNG có trên màn hình -> không được bắn gì (falseHit là lỗi)
+const ctx = new OfflineAudioContext(1, 1, 48000);
+const pcm = async (f) => (await ctx.decodeAudioData(await (await fetch(`/test-audio/${f}.wav`)).arrayBuffer())).getChannelData(0);
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+async function bench(level, voices, step = 1, noise = 0) {
+  const out = {};
+  for (const [team, pool] of Object.entries(LIST)) {
+    const b = await Ears.bench(Ears.grammar(level, pool), 48000);
+    for (const v of voices) for (const [i, w] of pool.entries()) {
+      if (i % step) continue;
+      const others = ALL.filter((o) => (level !== 'easy' || pool.includes(o)) && o !== w && !soundsLike(o, w) && !o.id.startsWith(w.id) && !w.id.startsWith(o.id)), pick = () => others[Math.floor(rnd() * others.length)];
+      const x = Float32Array.from(await pcm(`${v}_${w.id}`), (s) => s + (rnd() - 0.5) * noise), o = out[v] = out[v] || { n: 0, right: 0, wrong: [], none: [], falseHit: [] }; o.n++;
+      for (const here of [true, false]) {
+        const screen = [here ? w : pick()]; let got = [], heard = [];
+        const m = new Matcher({ level, names: Ears.grammar(level, pool), targets: () => screen, fire: (t) => got.push(t.id), heard: (t) => heard.push(t) });
+        let clock = 0; const live = m.partial.bind(m); m.partial = (s) => live(s, clock += 2048 / 48); // giờ tính theo tiếng, không theo tốc độ máy
+        b.use(m); await b.run(x);
+        if (here) { if (got.includes(w.id)) o.right++; if (got.some((g) => g !== w.id)) o.wrong.push(`${w.id}>${got}`); if (!got.length) o.none.push(`${w.id}(${heard})`); }
+        else if (got.length) o.falseHit.push(`${w.id}>${got}`);
+      }
+    }
+  }
+  return out;
+}
+const Q = new URLSearchParams(location.search);
+if (Q.get('level')) (async () => {
+  const name = Q.get('level') + ' ' + Q.get('voice'), t = performance.now(); let msg;
+  try { msg = { name, out: await bench(Q.get('level'), [Q.get('voice')], +Q.get('step')) }; } catch (e) { msg = { name, error: String(e.stack) }; }
+  msg.sec = (performance.now() - t) / 1000; fetch('http://localhost:8131/', { method: 'POST', body: JSON.stringify(msg) });
+})();
+</script>
