@@ -1,6 +1,7 @@
 'use strict';
-/* Từ vựng lấy từ các tờ bài học của bé, và các màn chơi.
-   Dấu | tách từng âm. "c=s" nghĩa là viết c, đọc /s/. "e=" là chữ câm. Âm có sẵn trong tools/make-voices.mjs (CON, VOW). */
+/* Từ vựng lấy từ các tờ bài học của bé, bảng từ cuối sách Tiếng Anh 1 (book1…book4, có hình ở www/img/words), và các màn chơi.
+   Dấu | tách từng âm. "c=s" nghĩa là viết c, đọc /s/. "e=" là chữ câm. Âm có sẵn trong tools/make-voices.mjs (CON, VOW).
+   "_" là khoảng trống giữa hai chữ (teddy bear). "k+s" là hai âm liền nhau. */
 const SOUNDS = {
   a_e: 'f|a=ay|c=s|e= t|a=ay|p|e= c|a=ay|v|e= g|a=ay|m|e= f|l|a=ay|m|e= c|a=ay|k|e= c|a=ay|g=j|e= f|r|a=ay|m|e=',
   ai: 'ch|ai|n p|ai|l m|ai|l p|ai|n|t n|ai|l s|ai|l b|r|ai|n s|n|ai|l',
@@ -22,26 +23,36 @@ const SOUNDS = {
   er: 'h|er v|er|b h|er|d p|er|m f|er|n t|er|m B|er|t p|er|ch g=j|er|m c|l|er|k j|er|k s|t|er|n p|er s|er|ve n|er|ve',
   ir: 'b|ir|d g|ir|l f|ir|s|t th|ir|d s|ir sh|ir|t d|ir|t b|ir|th f|ir|m s|t|ir s|k|ir|t wh|ir|l th|ir|s|t t|w|ir|l f|l|ir|t',
   ur: 'n|ur|se t|ur|n f|ur h|ur|t ch|ur|ch p|ur|se b|ur|s|t b|ur|n c|ur|ve c|ur|b ur|ge c|ur|l s|ur|f b|l|ur b|ur|n|t',
+  // Bảng từ (Glossary) trong sách của bé: Unit 1-4, 5-8, 9-12, 13-16
+  book1: 'b|a=aw|ll b|i=igh|k|e= b|oo=ook|k c|a=ay|k|e= c|ar c|a|t c|u|p a|pp=p|le=l b|a|g c|a|n h|a|t d|e|s|k d|o|g d|oor=or d|u|ck',
+  book2: 'ch|i|ck|e=i|n ch|i|p|s f|i|sh f|i|sh|_=|a|n|d|_=|ch|i|p|s m|i|l|k b|e|ll p|e|n p|e|n|c=s|il=l r|e|d g|ar|d|en=n g|a=ay|t|e= g|ir|l g|oa|t h|air h|a|n|d h|ea=e|d h|or|se',
+  book3: 'c|l|o|ck f|i=igh|v|e= f|our=or l|o|ck m|o|p o=w+u|n|e= p|o|t th|r|ee t|wo=oo m|o=u|n|k|ey m|a|n|g|o=oa m|o=u|th=dh|er m|ou=ow2|se b|u|s r|u|n s|u|n t|r|u|ck l|a=ay|k|e= l|ea|f l|e|m|o=uh|n',
+  book4: 'b|a=uh|n|a=ah|n|a=uh n|oo|d|le=l|s=z n|u|t t|e|dd|y=ee|_=|b|ear=air t|i=igh|g|er t|o|p t|ur|t|le=l f|a=ay|c=s|e= f|a=aa|th=dh|er f|oo=ook|t f|oo=ook|t|b|a=aw|ll eigh=ay|t n|i=igh|n|e= s|e|v|en=n s|i|x t|e|n w|a=o|sh w|a=aw|t|er w|i|n|d|ow',
 };
 // Chữ -> âm khi không ghi rõ
-const SOUND = { c: 'k', ck: 'k', se: 's', ce: 's', ss: 's', ve: 'v', ge: 'j', dge: 'j', wh: 'w', kn: 'n', ph: 'f', ff: 'f', ll: 'l', zz: 'z', tch: 'ch', qu: 'k+w', ir: 'er', ur: 'er', ai: 'ay', ea: 'ee', ey: 'ee', ie: 'igh', ow: 'oa', ue: 'oo', ui: 'oo' };
+const SOUND = { c: 'k', ck: 'k', se: 's', ce: 's', ss: 's', ve: 'v', ge: 'j', dge: 'j', wh: 'w', kn: 'n', ph: 'f', ff: 'f', ll: 'l', zz: 'z', tch: 'ch', qu: 'k+w', x: 'k+s', pp: 'p', dd: 'd', tt: 't', nn: 'n', ir: 'er', ur: 'er', ai: 'ay', ea: 'ee', ey: 'ee', ie: 'igh', ow: 'oa', ue: 'oo', ui: 'oo' };
 const word = (seg) => {
   const cut = seg.split('|').map((p) => { const [t, s] = p.split('='), k = t.toLowerCase(); return [t, s === undefined ? SOUND[k] || k : s]; });
-  return { parts: cut.map((p) => p[0]), snd: cut.map((p) => p[1]), show: cut.map((p) => p[0]).join(''), id: cut.map((p) => p[0]).join('').toLowerCase() };
+  return { parts: cut.map((p) => p[0]), snd: cut.map((p) => p[1]), show: cut.map((p) => p[0]).join('').replaceAll('_', ' '), id: cut.map((p) => p[0]).join('').toLowerCase() };
 };
 const LIST = Object.fromEntries(Object.entries(SOUNDS).map(([k, v]) => [k, v.split(' ').map(word)]));
-const ALL = Object.values(LIST).flat();
+// Từ có trong cả tờ bài học lẫn bảng từ (cake, car, leaf…) dùng chung một bản
+const ALL = [...new Map(Object.values(LIST).flat().reverse().map((w) => [w.id, w])).values()].reverse();
+for (const k in LIST) LIST[k] = LIST[k].map((w) => ALL.find((x) => x.id === w.id));
+const BOOK = ['book1', 'book2', 'book3', 'book4'], NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+// Từ có hình minh hoạ
+const PICS = new Set(BOOK.flatMap((k) => LIST[k].map((w) => w.id)));
 const LONG = ['ay', 'ee', 'igh', 'oa', 'oo', 'yoo', 'uu', 'ar', 'or', 'er'];
 // Khối "đinh" của bài: nguyên âm dài, nguyên âm + r, và chữ e câm đi kèm
 const isTeam = (w, i) => LONG.includes(w.snd[i]) && !['r', 'y'].includes(w.parts[i]) || w.parts[i] === 'e' && w.snd[i] === '';
 
 // Nghĩa tiếng Việt, hiện dưới từ khi bé đọc
 const MEAN = {
-  face: 'mặt', tape: 'băng dính', cave: 'hang động', game: 'trò chơi', flame: 'ngọn lửa', cake: 'bánh kem', cage: 'cái lồng', frame: 'khung hình',
+  face: 'mặt', tape: 'băng dính', cave: 'hang động', game: 'trò chơi', flame: 'ngọn lửa', cake: 'cái bánh', cage: 'cái lồng', frame: 'khung hình',
   chain: 'dây xích', pail: 'cái xô', mail: 'thư', paint: 'sơn, vẽ màu', nail: 'cái đinh, móng tay', sail: 'cánh buồm', brain: 'bộ não', snail: 'con ốc sên',
   day: 'ngày', pray: 'cầu nguyện', ray: 'tia nắng', hay: 'cỏ khô', play: 'chơi', tray: 'cái khay', say: 'nói', clay: 'đất sét',
   wheel: 'bánh xe', cheese: 'phô mai', bee: 'con ong', tree: 'cái cây', queen: 'nữ hoàng', feet: 'bàn chân', seeds: 'hạt giống', beet: 'củ dền',
-  leaf: 'chiếc lá', tea: 'trà', bead: 'hạt cườm', seal: 'con hải cẩu', peach: 'quả đào', meat: 'thịt', eat: 'ăn', beans: 'hạt đậu',
+  leaf: 'lá cây', tea: 'trà', bead: 'hạt cườm', seal: 'con hải cẩu', peach: 'quả đào', meat: 'thịt', eat: 'ăn', beans: 'hạt đậu',
   key: 'chìa khoá', turkey: 'con gà tây', valley: 'thung lũng', honey: 'mật ong', monkey: 'con khỉ', money: 'tiền', jersey: 'áo thể thao', chimney: 'ống khói',
   pipe: 'cái ống', lime: 'quả chanh xanh', fire: 'lửa', mice: 'những con chuột', kite: 'con diều', knife: 'con dao', tire: 'lốp xe', hive: 'tổ ong',
   die: 'chết', fried: 'được chiên, rán', pie: 'bánh nướng', tie: 'cà vạt', fries: 'khoai tây chiên', tied: 'đã buộc', potpie: 'bánh nướng nhân thịt', flies: 'những con ruồi',
@@ -55,8 +66,10 @@ const MEAN = {
   car: 'xe ô tô', bar: 'thanh, quầy bar', far: 'xa', part: 'một phần', hard: 'cứng, khó', start: 'bắt đầu', arm: 'cánh tay', jar: 'cái lọ', dark: 'tối', farm: 'nông trại', mark: 'dấu, điểm số', star: 'ngôi sao', yard: 'cái sân', spark: 'tia lửa', yarn: 'cuộn len',
   corn: 'ngô, bắp', for: 'cho, dành cho', or: 'hoặc', born: 'được sinh ra', north: 'phía bắc', horse: 'con ngựa', torn: 'bị rách', short: 'ngắn, thấp', story: 'câu chuyện', sort: 'phân loại', storm: 'cơn bão', force: 'sức mạnh, lực', horn: 'cái sừng, cái còi', form: 'hình dạng, mẫu đơn', york: 'York, tên một thành phố',
   her: 'cô ấy, của cô ấy', verb: 'động từ', herd: 'đàn gia súc', perm: 'tóc uốn xoăn', fern: 'cây dương xỉ', term: 'học kỳ', bert: 'Bert, tên một bạn trai', perch: 'đậu trên cành', germ: 'vi trùng', clerk: 'nhân viên văn phòng', jerk: 'giật mạnh', stern: 'nghiêm khắc', per: 'mỗi, trên mỗi', serve: 'phục vụ', nerve: 'dây thần kinh',
-  bird: 'con chim', girl: 'bé gái', first: 'đầu tiên', third: 'thứ ba', sir: 'thưa ông, thưa ngài', shirt: 'áo sơ mi', dirt: 'đất bẩn', birth: 'sự ra đời', firm: 'chắc chắn', stir: 'khuấy', skirt: 'chân váy', whirl: 'xoay tít', thirst: 'cơn khát', twirl: 'xoay tròn', flirt: 'trêu đùa, tán tỉnh',
+  bird: 'con chim', girl: 'cô bé', first: 'đầu tiên', third: 'thứ ba', sir: 'thưa ông, thưa ngài', shirt: 'áo sơ mi', dirt: 'đất bẩn', birth: 'sự ra đời', firm: 'chắc chắn', stir: 'khuấy', skirt: 'chân váy', whirl: 'xoay tít', thirst: 'cơn khát', twirl: 'xoay tròn', flirt: 'trêu đùa, tán tỉnh',
   nurse: 'y tá', turn: 'rẽ, xoay', fur: 'bộ lông thú', hurt: 'đau', church: 'nhà thờ', purse: 'ví, túi xách', burst: 'nổ tung', burn: 'đốt, cháy', curve: 'đường cong', curb: 'lề đường', urge: 'thúc giục', curl: 'lọn tóc xoăn', surf: 'lướt sóng', blur: 'mờ, nhoè', burnt: 'bị cháy',
+  // Theo bảng từ trong sách
+  apple: 'quả táo', bag: 'cái túi', ball: 'quả bóng', banana: 'quả chuối', bell: 'cái chuông', bike: 'xe đạp', book: 'quyển sách', bus: 'xe ô tô buýt', can: 'lon đồ uống', cat: 'con mèo', chicken: 'thịt gà', chips: 'khoai tây chiên', clock: 'cái đồng hồ', cup: 'cái chén', desk: 'cái bàn học sinh', dog: 'con chó', door: 'cửa ra vào', duck: 'con vịt', eight: 'tám (8)', father: 'bố', fish: 'cá', fish_and_chips: 'món cá tẩm bột và khoai tây chiên', five: 'năm (5)', foot: 'bàn chân', football: 'bóng đá, quả bóng đá', four: 'bốn (4)', garden: 'khu vườn', gate: 'cổng ra vào', goat: 'con dê', hair: 'tóc', hand: 'bàn tay', hat: 'cái mũ', head: 'đầu', lake: 'hồ nước', lemon: 'quả chanh', lock: 'ổ khoá', milk: 'sữa', mango: 'quả xoài', mop: 'cây lau nhà', mother: 'mẹ', mouse: 'con chuột', nine: 'chín (9)', noodles: 'mì', nut: 'hạt lạc', one: 'một (1)', pen: 'bút mực', pencil: 'bút chì', pot: 'cái nồi', red: 'màu đỏ', run: 'chạy', seven: 'bảy (7)', six: 'sáu (6)', sun: 'mặt trời', teddy_bear: 'con gấu bông', ten: 'mười (10)', three: 'ba (3)', tiger: 'con hổ', top: 'con quay', truck: 'ô tô tải', turtle: 'con rùa', two: 'hai (2)', wash: 'lau, rửa', water: 'nước', window: 'cửa sổ',
 };
 
 // Tách một từ bất kỳ (phụ huynh tự nhập) thành các âm
@@ -64,7 +77,7 @@ const CHUNK = /igh|tch|dge|ar|or|er|ir|ur|sh|ch|th|wh|ph|ck|ng|qu|ee|ea|ai|ay|oa
 const splitWord = (w) => { const known = ALL.find((x) => x.id === w.toLowerCase()); return known || word((w.match(CHUNK) || [w]).join('|')); };
 
 // Mỗi âm một ký hiệu, để so hai từ có gần giống nhau không
-const PHON = { ay: 'A', ee: 'I', igh: 'Y', oa: 'O', oo: 'U', yoo: 'U', uu: 'U', ar: 'R', or: 'W', er: 'E', sh: 'S', ch: 'C', th: 'T', 'k+w': 'q', ing: 'N', ng: 'N' };
+const PHON = { ay: 'A', ee: 'I', igh: 'Y', oa: 'O', oo: 'U', yoo: 'U', uu: 'U', ar: 'R', or: 'W', er: 'E', sh: 'S', ch: 'C', th: 'T', 'k+w': 'q', ing: 'N', ng: 'N', aw: 'W', aa: 'R', ah: 'R', air: 'L', ook: 'K', ow2: 'M', uh: 'u', dh: 'T', 'k+s': 'ks', 'w+u': 'wu' };
 const phon = (w) => w.snd.map((s) => PHON[s] || s).join('');
 const KIN = ['fvTs', 'bp', 'dtT', 'gk', 'mnN', 'sSCjz', 'lwr', 'yj'];
 const kin = (a, b) => KIN.some((g) => g.includes(a) && g.includes(b));
@@ -78,6 +91,7 @@ function soundsLike(a, b) {
 
 // Các nhóm bài trong tờ học của bé. teams = các cách viết của cùng một âm
 const LESSONS = [
+  { id: 'B1', name: 'Sách, Unit 1–4', teams: ['book1'], show: ['ball', 'cat'] }, { id: 'B2', name: 'Unit 5–8', teams: ['book2'], show: ['fish', 'pen'] }, { id: 'B3', name: 'Unit 9–12', teams: ['book3'], show: ['mango', 'sun'] }, { id: 'B4', name: 'Unit 13–16', teams: ['book4'], show: ['tiger', 'nut'] },
   { id: 'A', name: 'Long A', teams: ['a_e', 'ai', 'ay'] }, { id: 'E', name: 'Long E', teams: ['ee', 'ea', 'ey'] }, { id: 'I', name: 'Long I', teams: ['i_e', 'ie', 'igh'] },
   { id: 'O', name: 'Long O', teams: ['o_e', 'oa', 'ow'] }, { id: 'U', name: 'Long U', teams: ['u_e', 'ue', 'ui'] }, { id: 'R', name: 'R vowels', teams: ['ar', 'or', 'er', 'ir', 'ur'] },
 ];
@@ -103,4 +117,4 @@ const PART_COST = [60, 120, 220, 360, 550];
 // Câu thoại thu sẵn: tên file -> nội dung
 const LINES = { go: "Let's go! Find the enemy tanks!", listen: 'Listen!', turn: 'Your turn!', more: 'Listen again.', great: 'Great reading!', super: 'Super!', wow: 'Wow! Amazing!', good: 'Good try!', boss: 'Uh oh! A giant tank is coming!', win: 'You did it! Well done!', again: "Good try! Let's play again!", newtank: 'Yay! A new tank!', tank: 'I am your tank. Drive me, and shoot!', stronger: 'Now I am stronger!' };
 
-if (typeof module !== 'undefined') module.exports = { ALL, MEAN, LINES, LIST, LESSONS, soundsLike, phon, splitWord };
+if (typeof module !== 'undefined') module.exports = { PICS, ALL, MEAN, LINES, LIST, LESSONS, soundsLike, phon, splitWord };

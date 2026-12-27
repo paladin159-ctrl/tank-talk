@@ -30,10 +30,11 @@ const HUES = { b: '#e8493f', c: '#f0803c', d: '#3d8fe0', f: '#9a5fd6', g: '#35a5
 const TEAM_COLOR = '#f59a00', BLOCK = 74, K = 0.44;
 const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16), c = (v) => Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f))); return `rgb(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)})`; };
 const blockColor = (p, team) => (team ? TEAM_COLOR : HUES[p[0].toLowerCase()] || '#5b7ce6');
-const blockWidth = (p) => Math.max(62, textWidth(p) * K + 28);
+const blockWidth = (p) => p === '_' ? 20 : Math.max(62, textWidth(p) * K + 28);
 const wordWidth = (w) => w.parts.reduce((n, p) => n + blockWidth(p) + 3, -3);
 
 function drawBlock(g, p, x, y, look = 0, happy = false, team = false, mute = false) {
+  if (p === '_') return;
   const w = blockWidth(p), h = BLOCK, c = mute ? '#e9b35c' : blockColor(p, team), r = 15;
   const box = (a, b, ww, hh, col) => { g.fillStyle = col; g.beginPath(); g.roundRect(a, b, ww, hh, r); g.fill(); };
   box(x, y + 7, w, h, shade(c, -0.38)); box(x, y, w, h, c);
