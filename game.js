@@ -12,7 +12,8 @@ const ready = Promise.all([...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => ['hull' + 
 const SIZE = [0, 0.245, 0.25, 0.25, 0.25, 0.285, 0.265, 0.265, 0.38], GUN = [0, 0.82, 0.82, 0.82, 0.84, 1, 1, 1, 1];
 const RAD = [0, 38, 38, 38, 38, 33, 36, 38, 68];
 // Xe địch: 5 đỏ (yếu), 6 cam, 7 xanh hai nòng, 8 trùm
-const FOES = { 5: { hp: 36, power: 8, speed: 78, load: 3.2 }, 6: { hp: 66, power: 12, speed: 86, load: 2.9 }, 7: { hp: 92, power: 8, speed: 98, load: 2.6, twin: true }, 8: { hp: 330, power: 22, speed: 62, load: 2.4 } };
+// dodge = tỉ lệ né được một viên đạn
+const FOES = { 5: { dodge: 0.2, hp: 36, power: 8, speed: 78, load: 3.2 }, 6: { dodge: 0.3, hp: 66, power: 12, speed: 86, load: 2.9 }, 7: { dodge: 0.38, hp: 92, power: 8, speed: 98, load: 2.6, twin: true }, 8: { dodge: 0.15, hp: 330, power: 22, speed: 62, load: 2.4 } };
 function drawTank(g, id, x, y, dir, aim, kick = 0, k = 1) {
   const h = ART.hull[id], t = ART.gun[id], s = SIZE[id] * k, q = s * GUN[id];
   g.save(); g.translate(x, y); g.rotate(dir); g.drawImage(IMG['hull' + id], -h.cx * s, -h.cy * s, h.w * s, h.h * s); g.restore();
@@ -39,7 +40,7 @@ class Fight {
     // Xe đồng đội: đi theo bé, tự bắn, yếu hơn xe của bé để bé vẫn là người chính
     const far = (q) => Math.hypot(q[0] - p.x, q[1] - p.y), spot = this.field.open.filter((q) => far(q) > 100).sort((a, b) => far(a) - far(b))[0] || [p.x - 110, p.y], id = save.tank === 4 ? 3 : 4;
     this.pal = { id, x: spot[0], y: spot[1], dir: 0, aim: 0, hp: this.spec.hp, max: this.spec.hp, wait: 1.5, kick: 0, hurt: 0, rad: RAD[id], v: 0, down: 0, age: 0, side: 1 };
-    this.calm = 0; this.cam = { x: p.x, y: p.y }; this.deal();
+    this.volley = []; this.cam = { x: p.x, y: p.y }; this.deal();
   }
   // Rút một xấp từ ngẫu nhiên. Xấp chỉ 18 từ vì danh sách ngắn thì máy nghe chắc hơn; đọc hết thì rút xấp mới.
   // Vài từ bé đọc chưa được lần trước luôn được trộn vào
@@ -177,7 +178,7 @@ class Fight {
 
   // ---------- Luật chơi ----------
   tick(dt) {
-    const m = this.me; m.wait -= dt; this.gap -= dt; this.think -= dt; this.calm -= dt; this.safe = Math.max(0, (this.safe || 0) - dt);
+    const m = this.me; m.wait -= dt; this.gap -= dt; this.think -= dt; this.safe = Math.max(0, (this.safe || 0) - dt);
     // Lái
     let ix = this.stick.x, iy = this.stick.y; const k = this.keys, on = (...n) => n.some((x) => k.has(x));
     if (k.size) { const kx = on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA'), ky = on('ArrowDown', 'KeyS') - on('ArrowUp', 'KeyW'), l = Math.hypot(kx, ky); if (l) { ix = kx / l; iy = ky / l; } }
@@ -209,7 +210,7 @@ class Fight {
     const g = Math.min(5.5, this.heat / 6), roll = Math.random() * (g + 0.6), id = boss ? 8 : roll > 2.3 ? 7 : roll > 0.9 ? 6 : 5, d = FOES[id], hp = Math.round(d.hp * (1 + 0.16 * g));
     const far = (p) => Math.hypot(p[0] - m.x, p[1] - m.y), spots = this.field.open.filter((p) => { const q = far(p); return q > 560 && q < 1050 && !this.foes.some((f) => Math.hypot(f.x - p[0], f.y - p[1]) < 200); });
     const p = spots.length ? spots[Math.floor(Math.random() * spots.length)] : this.field.open[Math.floor(Math.random() * this.field.open.length)], a = Math.atan2(m.y - p[1], m.x - p[0]);
-    this.foes.push({ id, x: p[0], y: p[1], dir: a, aim: a, hp, max: hp, power: d.power * (1 + 0.09 * g) * save.foe, speed: d.speed * (1 + 0.04 * g), load: d.load * (1 - 0.04 * g) / Math.sqrt(save.foe), twin: d.twin, boss, shields: boss ? 2 : 0, wait: 1.6 + Math.random(), kick: 0, hurt: 0, rad: RAD[id], v: 0, born: 0, side: Math.random() < 0.5 ? 1 : -1, near: 999 });
+    this.foes.push({ id, x: p[0], y: p[1], dir: a, aim: a, hp, max: hp, power: d.power * (1 + 0.09 * g) * save.foe, speed: d.speed * (1 + 0.04 * g), load: d.load * (1 - 0.04 * g) / Math.sqrt(save.foe), twin: d.twin, skill: d.dodge * Math.min(1, 0.4 + this.heat / 12) * (save.foe < 1 ? 0.5 : save.foe > 1 ? 1.3 : 1), boss, shields: boss ? 2 : 0, wait: 1.6 + Math.random(), kick: 0, hurt: 0, rad: RAD[id], v: 0, born: 0, side: Math.random() < 0.5 ? 1 : -1, near: 999 });
     this.out++; this.gap = 1.6; if (boss) { this.shake = 0.8; sfx.boom(); }
   }
   // ---------- Đồng đội ----------
@@ -219,36 +220,76 @@ class Fight {
     const d = Math.hypot(p.x - f.x, p.y - f.y), see = d < 900 && this.field.sees(f.x, f.y, p.x, p.y); if (d + (see ? 0 : 300) < f.near + (f.clear ? 0 : 300)) { f.tgt = p; f.open = see; }
   }
   look() {
-    const p = this.pal; p.near = this.field.sees(p.x, p.y, this.me.x, this.me.y); p.mark = null; let bd = 620;
+    const p = this.pal; p.mark = null; let bd = 620;
     for (const f of this.foes) { const d = Math.hypot(f.x - p.x, f.y - p.y); if (d < bd && this.field.sees(p.x, p.y, f.x, f.y)) { bd = d; p.mark = f; } }
   }
   fix(part) { const p = this.pal; if (p.down <= 0 && p.hp >= p.max) return; p.down = 0; p.hp = Math.min(p.max, p.hp + p.max * part); this.pop(p.x, p.y - 56, '+HP', '#8fd0ff'); }
+  // Chỗ này xe đứng được không
+  free(x, y) { return x > 50 && y > 50 && x < MAP_W - 50 && y < MAP_H - 50 && !this.field.block[Math.floor(y / CELL) * COLS + Math.floor(x / CELL)]; }
+  // Quay thân về hướng a rồi chạy; back = được chạy lùi nếu gần hơn. Trả về tốc độ muốn có
+  steer(t, a, speed, rate, dt, back = false) { let s = 1; if (back && Math.abs(turn(t.dir, a)) > Math.PI / 2) { a += Math.PI; s = -1; } t.dir = toward(t.dir, a, rate * dt); return s * speed * Math.max(0, Math.cos(turn(t.dir, a))); }
+  // Né đạn: thấy đạn sắp trúng thì lách ngang ra khỏi đường đạn. Mỗi viên chỉ xét một lần, theo tỉ lệ skill, nên không phải viên nào cũng né.
+  // Trả về hướng lách, hoặc null
+  dodge(t, mine, skill, dt) {
+    t.slip = (t.slip || 0) - dt; t.rest = (t.rest || 0) - dt; if (t.slip > 0) return t.away; if (t.rest > 0) return null;
+    for (const s of this.shells) {
+      if (s.mine === mine || s.life <= 0 || s.saw && s.saw.has(t)) continue;
+      const c = Math.cos(s.a), n = Math.sin(s.a), dx = t.x - s.x, dy = t.y - s.y, on = dx * c + dy * n, off = dy * c - dx * n; if (on <= 0 || on > s.v * 0.7 || Math.abs(off) > t.rad + 14) continue;
+      (s.saw = s.saw || new Set()).add(t); if (Math.random() > skill) continue;
+      let k = Math.abs(off) < 8 ? (Math.cos(t.dir) * -n + Math.sin(t.dir) * c >= 0 ? 1 : -1) : Math.sign(off); const ok = (k) => this.free(t.x - n * k * 80, t.y + c * k * 80); if (!ok(k)) { k = -k; if (!ok(k)) continue; }
+      t.away = Math.atan2(c * k, -n * k); t.slip = 0.42; t.rest = 1.3; t.slips = (t.slips || 0) + 1; for (let i = 0; i < 4; i++) this.puffs.push({ x: t.x + rand(-20, 20), y: t.y + rand(-20, 20), vx: n * k * 40, vy: -c * k * 40, t: 0, life: rand(0.3, 0.5), r: rand(8, 14), c: '#cfc6b4' }); return t.away;
+    }
+    return null;
+  }
+  // Đồng đội chọn chỗ đứng. Bé yếu máu: chắn trước bé. Có địch: đánh vòng sang sườn địch, không chắn đường đạn của bé. Không có địch: đi trước mở đường
+  plan() {
+    const p = this.pal, m = this.me; let f = null, bd = 760; for (const e of this.foes) { const d = Math.hypot(e.x - m.x, e.y - m.y) - (e.tgt === m && e.open ? 120 : 0); if (d < bd) { bd = d; f = e; } }
+    const list = []; p.job = f ? (m.hp < m.max * 0.4 && p.hp > p.max * 0.3 ? 'guard' : 'flank') : 'lead'; p.foe = f;
+    if (p.job === 'guard') { const a = Math.atan2(f.y - m.y, f.x - m.x); for (const o of [0, 0.4, -0.4, 0.8, -0.8]) list.push([m.x + Math.cos(a + o) * 125, m.y + Math.sin(a + o) * 125, Math.abs(o) * 120]); }
+    else if (p.job === 'flank') {
+      const a = Math.atan2(m.y - f.y, m.x - f.x), R = f.boss ? 320 : 250, L = Math.hypot(m.x - f.x, m.y - f.y) || 1;
+      for (const o of [0.6, -0.6, 0.95, -0.95, 1.35, -1.35, 1.8, -1.8]) for (const r of [R, R + 90]) {
+        const x = f.x + Math.cos(a + o) * r, y = f.y + Math.sin(a + o) * r, dm = Math.hypot(x - m.x, y - m.y), k = clamp(((x - m.x) * (f.x - m.x) + (y - m.y) * (f.y - m.y)) / L / L, 0, 1), line = Math.hypot(x - m.x - (f.x - m.x) * k, y - m.y - (f.y - m.y) * k);
+        list.push([x, y, (dm > 520 ? 500 : dm < 120 ? 250 : 0) + (line < 75 ? 250 : 0) - Math.min(1.35, Math.abs(o)) * 110 + (this.field.sees(x, y, f.x, f.y) ? 0 : 350)]);
+      }
+    } else { const go = Math.abs(m.v) > 40; for (const o of go ? [0.7, -0.7, 1.1, -1.1, 1.6, -1.6] : [1.57, -1.57, 2.4, -2.4]) list.push([m.x + Math.cos(m.dir + o) * (go ? 190 : 140) + (go ? Math.cos(m.dir) * 60 : 0), m.y + Math.sin(m.dir + o) * (go ? 190 : 140) + (go ? Math.sin(m.dir) * 60 : 0), Math.abs(o) * 30]); }
+    let best = null, low = 1e9; for (const [x, y, c] of list) { if (!this.free(x, y)) continue; const s = c + Math.hypot(x - p.x, y - p.y) * 0.8; if (s < low) { low = s; best = [x, y]; } }
+    p.slot = best || [m.x, m.y]; p.path = this.field.flow(...p.slot); p.plan = p.job === 'lead' ? 0.5 : rand(0.9, 1.5);
+  }
   buddy(dt) {
     const p = this.pal, m = this.me; if (p.down > 0) { p.down -= dt; p.v = 0; if (p.down <= 0) this.fix(0.6); return; }
-    p.wait -= dt; p.age += dt; const d = Math.hypot(m.x - p.x, m.y - p.y); let to = null;
-    if (d > 240 || !p.near) p.go = true; else if (d < 165) p.go = false;
-    if (p.go) to = d < 300 && p.near || !this.flow ? [m.x, m.y] : this.field.next(this.flow, p.x, p.y);
-    else if (d < 105) to = [p.x * 2 - m.x, p.y * 2 - m.y + 1]; // nhường đường cho bé
-    else if (p.mark && p.age % 4 < 1.5) { const a = Math.atan2(p.y - m.y, p.x - m.x) + p.side * 0.6; to = [m.x + Math.cos(a) * 170, m.y + Math.sin(a) * 170]; } else if (p.age % 4 > 3.95) p.side = -p.side;
-    let goal = 0; if (to) { const a = Math.atan2(to[1] - p.y, to[0] - p.x); p.dir = toward(p.dir, a, 4.2 * dt); goal = this.spec.speed * (d > 420 ? 1.35 : p.go ? 1.02 : 0.6) * Math.max(0, Math.cos(turn(p.dir, a))); }
-    p.v += (goal - p.v) * Math.min(1, dt * 6); p.x += Math.cos(p.dir) * p.v * dt; p.y += Math.sin(p.dir) * p.v * dt;
+    p.wait -= dt; p.plan = (p.plan || 0) - dt; if (p.plan <= 0 || p.foe && p.foe.hp <= 0) this.plan();
+    const d = Math.hypot(m.x - p.x, m.y - p.y), away = this.dodge(p, true, p.job === 'guard' ? 0.35 : 0.75, dt); let goal = 0;
+    if (away !== null) goal = this.steer(p, away, 270, 8, dt, true);
+    else if (d < 95) goal = this.steer(p, Math.atan2(p.y - m.y, p.x - m.x + 0.01), this.spec.speed * 0.8, 5, dt, true); // nhường đường cho bé
+    else {
+      const q = Math.hypot(p.slot[0] - p.x, p.slot[1] - p.y);
+      if (q > 34) { const to = q < 170 && this.field.sees(p.x, p.y, ...p.slot) ? p.slot : this.field.next(p.path, p.x, p.y) || p.slot; goal = this.steer(p, Math.atan2(to[1] - p.y, to[0] - p.x), this.spec.speed * (d > 420 ? 1.4 : 1.08) * Math.min(1, q / 80), 4.6, dt, q < 150); }
+      else if (p.mark) p.dir = toward(p.dir, Math.atan2(p.mark.y - p.y, p.mark.x - p.x) + (turn(Math.atan2(p.mark.y - p.y, p.mark.x - p.x), p.dir) > 0 ? 1.57 : -1.57), 2 * dt); // quay ngang thân để sẵn sàng né
+    }
+    p.v += (goal - p.v) * Math.min(1, dt * (away !== null ? 14 : 6)); p.x += Math.cos(p.dir) * p.v * dt; p.y += Math.sin(p.dir) * p.v * dt;
     for (const o of [m, ...this.foes]) { const q = Math.hypot(p.x - o.x, p.y - o.y), need = p.rad + o.rad; if (q < need && q > 0.1) { p.x += (p.x - o.x) / q * (need - q); p.y += (p.y - o.y) / q * (need - q); } }
     this.field.push(p, p.rad); this.track(p, p.v * dt);
     const f = p.mark && p.mark.hp > 0 ? p.mark : null; let want = p.dir; if (f) { const t = Math.hypot(f.x - p.x, f.y - p.y) / 820; want = Math.atan2(f.y + (f.vy || 0) * t - p.y, f.x + (f.vx || 0) * t - p.x); }
     p.aim = toward(p.aim, want, 4 * dt); if (f && p.wait <= 0 && Math.abs(turn(p.aim, want)) < 0.1) { p.wait = this.spec.load * 1.7; this.shoot(p, p.aim, 820, this.spec.power * 0.45, true); }
   }
   foe(f, dt) {
-    const p = this.pal, m = f.tgt === p && p.down <= 0 ? p : this.me; f.wait -= dt; f.born += dt; f.kick = Math.max(0, f.kick - dt * 5); const d = Math.hypot(m.x - f.x, m.y - f.y), keep = f.boss ? 330 : 270;
-    let to = null; if (d > keep || !f.open) to = this.flow ? this.field.next(this.flow, f.x, f.y) : [m.x, m.y]; else if (f.born % 5 < 2.2) { const a = Math.atan2(f.y - m.y, f.x - m.x) + f.side * 0.5; to = [m.x + Math.cos(a) * keep, m.y + Math.sin(a) * keep]; } else if (f.born % 5 > 4.95) f.side = -f.side;
-    let goal = 0; const ox = f.x, oy = f.y;
-    if (to) { const a = Math.atan2(to[1] - f.y, to[0] - f.x); f.dir = toward(f.dir, a, 2.8 * dt); goal = f.speed * (d > 700 ? 1.5 : 1) * Math.max(0, Math.cos(turn(f.dir, a))); }
-    f.v += (goal - f.v) * Math.min(1, dt * 5); f.x += Math.cos(f.dir) * f.v * dt; f.y += Math.sin(f.dir) * f.v * dt;
+    const p = this.pal, m = f.tgt === p && p.down <= 0 ? p : this.me; f.wait -= dt; f.born += dt; f.kick = Math.max(0, f.kick - dt * 5); const d = Math.hypot(m.x - f.x, m.y - f.y), keep = f.boss ? 330 : 270, face = Math.atan2(m.y - f.y, m.x - f.x);
+    const ox = f.x, oy = f.y, away = this.dodge(f, false, f.skill, dt); let goal = 0;
+    if (away !== null) goal = this.steer(f, away, f.boss ? 150 : 250, 8, dt, true);
+    else if (d > keep || !f.open) { const to = this.flow ? this.field.next(this.flow, f.x, f.y) : [m.x, m.y]; if (to) goal = this.steer(f, Math.atan2(to[1] - f.y, to[0] - f.x), f.speed * (d > 700 ? 1.5 : 1), 2.8, dt); }
+    else if (d < 170) goal = this.steer(f, face + Math.PI, f.speed, 2.8, dt, true); // gần quá thì lùi ra
+    else if (f.born % 4 < 2.4) { const a = face + Math.PI + f.side * 0.5; goal = this.steer(f, Math.atan2(m.y + Math.sin(a) * keep - f.y, m.x + Math.cos(a) * keep - f.x), f.speed, 2.8, dt, true); } // chạy vòng quanh
+    else { f.dir = toward(f.dir, face + (turn(face, f.dir) > 0 ? 1.57 : -1.57), 1.6 * dt); if (f.born % 4 > 3.95) f.side = -f.side; }
+    f.v += (goal - f.v) * Math.min(1, dt * (away !== null ? 14 : 5)); f.x += Math.cos(f.dir) * f.v * dt; f.y += Math.sin(f.dir) * f.v * dt;
     for (const o of this.foes) if (o !== f) { const q = Math.hypot(f.x - o.x, f.y - o.y), need = f.rad + o.rad + 8; if (q < need && q > 0.1) { f.x += (f.x - o.x) / q * (need - q) * 0.5; f.y += (f.y - o.y) / q * (need - q) * 0.5; } }
-    this.field.push(f, Math.min(40, f.rad)); this.track(f, f.v * dt); f.vx = (f.x - ox) / dt; f.vy = (f.y - oy) / dt;
+    this.field.push(f, Math.min(40, f.rad)); this.track(f, f.v * dt); f.vx = (f.x - ox) / dt; f.vy = (f.y - oy) / dt; if (Math.abs(f.v) > 40 && Math.hypot(f.vx, f.vy) < 12) { f.stuck = (f.stuck || 0) + dt; if (f.stuck > 0.4) { f.stuck = 0; f.side = -f.side; } }
     const a = Math.atan2(m.y - f.y, m.x - f.x); f.aim = toward(f.aim, f.open || d < 500 ? a : f.dir, 1.9 * dt);
-    // Chỉ bắn khi đang ở trong màn hình của bé, để bé không bị trúng đạn từ chỗ không thấy
-    // calm: các xe địch bắn lần lượt, để 7 xe cùng lúc vẫn né được
-    if (f.wait <= 0 && this.calm <= 0 && f.open && d < 600 && Math.abs(f.x - this.cam.x) < this.W / 2 && Math.abs(f.y - this.cam.y) < H / 2 && Math.abs(turn(f.aim, a)) < 0.14) { this.calm = 0.7; f.wait = f.load * rand(0.9, 1.25); const e = rand(-0.11, 0.11); if (f.twin) for (const s of [-1, 1]) this.shoot(f, f.aim + e, 400, f.power, false, s * 8); else this.shoot(f, f.aim + e, f.boss ? 340 : 400, f.power, false); }
+    // Chỉ bắn khi đang ở trong màn hình của bé, để bé không bị trúng đạn từ chỗ không thấy. Tối đa 2 xe bắn cùng lúc, xe khác chờ 1 giây
+    if (f.wait <= 0 && f.open && d < 600 && Math.abs(f.x - this.cam.x) < this.W / 2 && Math.abs(f.y - this.cam.y) < H / 2 && Math.abs(turn(f.aim, a)) < 0.14) {
+      this.volley = this.volley.filter((q) => this.t - q < 1); if (this.volley.length >= 2) return; this.volley.push(this.t);
+      f.wait = f.load * rand(0.9, 1.25); const e = rand(-0.11, 0.11); if (f.twin) for (const s of [-1, 1]) this.shoot(f, f.aim + e, 400, f.power, false, s * 8); else this.shoot(f, f.aim + e, f.boss ? 340 : 400, f.power, false);
+    }
   }
   shoot(t, a, v, power, mine, side = 0) {
     const l = gunLen(t.id) + 4, x = t.x + Math.cos(a) * l - Math.sin(a) * side, y = t.y + Math.sin(a) * l + Math.cos(a) * side; t.kick = 1;
