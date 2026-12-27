@@ -5,7 +5,8 @@
 - `STEPS = [0, 6, 14, 23, 33, 44, 56]`: bắn được 6 xe thì địch ra 2 chiếc cùng lúc, 14 xe thì 3… 56 xe thì 7 (đông nhất). `BOSS_EVERY = 12`: cứ 12 xe có một xe trùm (3 lớp giáp, mỗi lớp đọc một từ).
 - Xe địch nổ: máy đọc trước, bé đọc theo, tối đa 3 lần rồi chơi tiếp. Đúng +15 xu và sửa máu, chưa đúng +3 xu và từ đó quay lại sau.
 - Hết máu không thua: đọc một từ để sửa xe, địch bớt đông (`fallen` trong `game.js`).
-- Đồng đội (`pal`, hàm `buddy` trong `game.js`): đi theo bé, tự bắn, sức bắn bằng 45% xe của bé. Hỏng thì tự sửa sau 15 giây, bé đọc đúng thì sửa ngay.
+- Đồng đội (`pal`, hàm `buddy` trong `game.js`): tự chọn chỗ đứng (`plan`): đi trước mở đường, đánh vòng sang sườn địch, bé yếu máu thì chắn trước bé. Sức bắn bằng 45% xe của bé. Hỏng thì tự sửa sau 15 giây, bé đọc đúng thì sửa ngay.
+- Né đạn (`dodge`): tỉ lệ né của từng loại địch là `dodge` trong `FOES`, lúc đầu còn 40% rồi tăng dần; đồng đội né 75%. Tối đa 2 xe địch bắn cùng lúc (`volley`).
 - Giá và sức mạnh xe: `TANKS`, `PARTS`, `PART_COST`. Sức xe địch: `FOES` trong `game.js`.
 
 ## Từ và giọng
