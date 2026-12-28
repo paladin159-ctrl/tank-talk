@@ -113,6 +113,8 @@ const PARTS = [
   { id: 'gun', name: 'Gun', vi: 'Bắn mạnh hơn', add: 0.15 }, { id: 'armor', name: 'Armor', vi: 'Giáp dày hơn', add: 0.15 }, { id: 'engine', name: 'Engine', vi: 'Chạy nhanh hơn', add: 0.07 },
 ];
 const PART_COST = [60, 120, 220, 360, 550];
+// Cờ ở đuôi xe của bé: có từ lần nâng cấp đầu tiên, càng nâng cấp cờ càng đẹp (flagStage trong game.js). [tên, màu, màu ngôi sao]
+const FLAGS = [['Red', '#e8372c', '#ffd23b'], ['Orange', '#ff8a1f', '#fff6d6'], ['Yellow', '#ffd023', '#e8372c'], ['Green', '#2fae4a', '#ffe36b'], ['Blue', '#2b86f0', '#ffe36b'], ['Purple', '#9550e0', '#ffe36b'], ['Pink', '#ff6fae', '#fff6d6']];
 
 // Câu thoại thu sẵn: tên file -> nội dung
 const LINES = { go: "Let's go! Find the enemy tanks!", listen: 'Listen!', turn: 'Your turn!', more: 'Listen again.', great: 'Great reading!', super: 'Super!', wow: 'Wow! Amazing!', good: 'Good try!', boss: 'Uh oh! A giant tank is coming!', win: 'You did it! Well done!', again: "Good try! Let's play again!", newtank: 'Yay! A new tank!', tank: 'I am your tank. Drive me, and shoot!', stronger: 'Now I am stronger!' };

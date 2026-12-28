@@ -14,7 +14,7 @@ const gamesBtn = () => { if (!native || !native.menu) return null; const b = btn
 function home() {
   Ears.close();
   const title = el('div', 'title'); for (const w of ['t|a|n|k', 't|al|k']) title.append(wordImage(word(w)));
-  const t = btn('hometank', '', () => { line('tank'); t.classList.remove('hop'); void t.offsetWidth; t.classList.add('hop'); }); t.append(tankPic(save.tank)); t.setAttribute('aria-label', 'My tank');
+  const t = btn('hometank', '', () => { line('tank'); t.classList.remove('hop'); void t.offsetWidth; t.classList.add('hop'); }); t.append(tankPic(save.tank, undefined, undefined, flagStage())); t.setAttribute('aria-label', 'My tank');
   const row = el('div', 'homebtns');
   row.append(btn('big garage', 'Garage<small>Nâng cấp xe</small>', () => garage()), btn('big go', `${I.play}<span>Play<small>Chơi</small></span>`, () => battle()));
   show('home', bg('1a'), el('div', 'vig'), title, t, row, coins(), hold(btn('round parent', I.gear, () => {}), settings), gamesBtn(), el('div', 'holdtip', 'Phụ huynh: giữ nút'), news && btn('news', 'Có bản mới. Cập nhật', () => native.installUpdate()));
@@ -28,7 +28,7 @@ const meaning = (w) => customMean(w.id) || (Object.hasOwn(MEAN, w.id) ? MEAN[w.i
 const customPool = () => [...new Map(save.custom.replace(/\([^)]*(\)|$)/g, ' ').split(/[\s,;]+/).filter((w) => /^[a-z']+$/i.test(w)).map((w) => [w.toLowerCase(), splitWord(w)])).values()];
 
 function garage(at = save.tank) {
-  const t = TANKS[at - 1], own = save.owned.includes(at), can = save.coins >= t.price, stage = el('div', 'podium' + (own ? '' : ' dim')), info = el('div', 'tinfo', `<h2>${t.name}<small>${t.vi}</small></h2>`); stage.append(tankPic(at));
+  const t = TANKS[at - 1], own = save.owned.includes(at), can = save.coins >= t.price, stage = el('div', 'podium' + (own ? '' : ' dim') + (own && flagStage(at) ? ' flagged' : '')), info = el('div', 'tinfo', `<h2>${t.name}<small>${t.vi}</small></h2>`); stage.append(tankPic(at, undefined, undefined, own ? flagStage(at) : 0));
   const top = TANKS[TANKS.length - 1], meter = (n, v, m) => `<div class="meter"><span>${n}</span><b><i style="width:${Math.round(v / m * 100)}%"></i></b></div>`;
   info.insertAdjacentHTML('beforeend', meter('Giáp', t.hp, top.hp) + meter('Pháo', t.power, top.power) + meter('Tốc độ', t.speed - 100, top.speed - 100));
   info.append(own ? btn('big go' + (save.tank === at ? ' used' : ''), save.tank === at ? 'My tank<small>Đang dùng</small>' : 'Use it<small>Dùng xe này</small>', () => { save.tank = at; store(); garage(at); })
@@ -41,7 +41,10 @@ function garage(at = save.tank) {
   const row = el('div', 'tanks');
   for (const x of TANKS) { const b = btn('tcard' + (x.id === at ? ' at' : '') + (save.owned.includes(x.id) ? '' : ' shut'), '', () => garage(x.id)); b.setAttribute('aria-label', x.name); b.append(tankPic(x.id)); if (!save.owned.includes(x.id)) b.append(el('span', 'price', I.coin + x.price)); row.append(b); }
   const bar = el('div', 'bar'); bar.append(btn('round', I.back, home), el('h1', '', 'Garage<small>Đọc đúng để kiếm xu, đổi xe mạnh hơn</small>'), coins());
-  const mid = el('div', 'gmid'); mid.append(stage, info, ups); show('garage', bg('5a'), el('div', 'vig'), bar, mid, row);
+  // Màu cờ đuôi xe: bấm là đổi ngay. Chưa có cờ thì chỉ cách để có
+  const left = el('div', 'gleft'), flags = el('div', 'flags'); left.append(stage, own && flagStage(at) ? flags : el('p', 'flagtip', own ? 'Nâng cấp xe để có cờ ở đuôi xe' : 'Mua xe này là có cờ ở đuôi xe'));
+  FLAGS.forEach(([name, col], i) => { const b = btn('flag' + (save.flag === i ? ' on' : ''), '', () => { save.flag = i; store(); garage(at); }); b.style.background = col; b.setAttribute('aria-label', name + ' flag'); b.setAttribute('aria-pressed', save.flag === i); flags.append(b); });
+  const mid = el('div', 'gmid'); mid.append(left, info, ups); show('garage', bg('5a'), el('div', 'vig'), bar, mid, row);
 }
 function confetti() { const s = $('.screen'); for (let i = 0; i < 36; i++) { const c = el('i', 'conf'); c.style.cssText = `left:${rand(5, 95)}%;background:${Object.values(HUES)[i % 26]};animation-delay:${rand(0, 0.5)}s;--x:${rand(-80, 80)}px;--r:${rand(-500, 500)}deg`; s.append(c); setTimeout(() => c.remove(), 3200); } }
 

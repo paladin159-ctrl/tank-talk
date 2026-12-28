@@ -9,7 +9,7 @@ const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { co
 const native = window.Android || null;
 // ---------- Lưu ----------
 const KEY = 'tanktalk';
-const FRESH = { coins: 0, tank: 1, owned: [1], parts: { gun: 0, armor: 0, engine: 0 }, best: 0, weak: {}, seen: false };
+const FRESH = { coins: 0, tank: 1, owned: [1], parts: { gun: 0, armor: 0, engine: 0 }, best: 0, weak: {}, seen: false, flag: 0 };
 const save = Object.assign({ ...FRESH, level: 'easy', foe: 1, voice: 'uk', mode: 'mic', source: 'all', off: [], last: 0, custom: '' }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ẩn danh */ } };
 // ---------- Tiếng ----------
