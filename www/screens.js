@@ -9,13 +9,15 @@ const jolt = (b) => { sfx.no(); b.classList.remove('shake'); void b.offsetWidth;
 const teamWord = (t) => word(t.includes('_') ? `${t[0]}=${{ a: 'ay', i: 'igh', o: 'oa', u: 'oo' }[t[0]]}|e=` : t);
 
 let news = null; // bản cập nhật đang chờ
+// Nút về danh sách trò chơi, chỉ có khi game nằm trong app gộp English Town
+const gamesBtn = () => { if (!native || !native.menu) return null; const b = btn('round games', '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.500" y="3.500" width="7.500" height="7.500" rx="2.200"/><rect x="13" y="3.500" width="7.500" height="7.500" rx="2.200"/><rect x="3.500" y="13" width="7.500" height="7.500" rx="2.200"/><rect x="13" y="13" width="7.500" height="7.500" rx="2.200"/></svg>', () => native.menu()); b.setAttribute('aria-label', 'Các trò chơi'); return b; };
 function home() {
   Ears.close();
   const title = el('div', 'title'); for (const w of ['t|a|n|k', 't|al|k']) title.append(wordImage(word(w)));
-  const t = btn('hometank', '', () => { line('tank'); t.classList.remove('hop'); void t.offsetWidth; t.classList.add('hop'); }); t.append(tankPic(save.tank)); t.setAttribute('aria-label', 'My tank');
+  const t = btn('hometank', '', () => { line('tank'); t.classList.remove('hop'); void t.offsetWidth; t.classList.add('hop'); }); t.append(tankPic(save.tank, undefined, undefined, flagStage())); t.setAttribute('aria-label', 'My tank');
   const row = el('div', 'homebtns');
   row.append(btn('big garage', 'Garage<small>Nâng cấp xe</small>', () => garage()), btn('big go', `${I.play}<span>Play<small>Chơi</small></span>`, () => battle()));
-  show('home', bg('1a'), el('div', 'vig'), title, t, row, coins(), hold(btn('round parent', I.gear, () => {}), settings), el('div', 'holdtip', 'Phụ huynh: giữ nút'), news && btn('news', 'Có bản mới. Cập nhật', () => native.installUpdate()));
+  show('home', bg('1a'), el('div', 'vig'), title, t, row, coins(), hold(btn('round parent', I.gear, () => {}), settings), gamesBtn(), el('div', 'holdtip', 'Phụ huynh: giữ nút'), news && btn('news', 'Có bản mới. Cập nhật', () => native.installUpdate()));
 }
 // Nút dành cho phụ huynh: giữ một giây
 function hold(b, fn) { let t = 0; b.setAttribute('aria-label', 'Phụ huynh: giữ để mở'); b.onclick = null; b.onpointerdown = () => { b.classList.add('on'); t = setTimeout(() => { b.classList.remove('on'); fn(); }, 900); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => { clearTimeout(t); b.classList.remove('on'); }; return b; }
@@ -26,7 +28,7 @@ const meaning = (w) => customMean(w.id) || (Object.hasOwn(MEAN, w.id) ? MEAN[w.i
 const customPool = () => [...new Map(save.custom.replace(/\([^)]*(\)|$)/g, ' ').split(/[\s,;]+/).filter((w) => /^[a-z']+$/i.test(w)).map((w) => [w.toLowerCase(), splitWord(w)])).values()];
 
 function garage(at = save.tank) {
-  const t = TANKS[at - 1], own = save.owned.includes(at), can = save.coins >= t.price, stage = el('div', 'podium' + (own ? '' : ' dim')), info = el('div', 'tinfo', `<h2>${t.name}<small>${t.vi}</small></h2>`); stage.append(tankPic(at));
+  const t = TANKS[at - 1], own = save.owned.includes(at), can = save.coins >= t.price, stage = el('div', 'podium' + (own ? '' : ' dim') + (own && flagStage(at) ? ' flagged' : '')), info = el('div', 'tinfo', `<h2>${t.name}<small>${t.vi}</small></h2>`); stage.append(tankPic(at, undefined, undefined, own ? flagStage(at) : 0));
   const top = TANKS[TANKS.length - 1], meter = (n, v, m) => `<div class="meter"><span>${n}</span><b><i style="width:${Math.round(v / m * 100)}%"></i></b></div>`;
   info.insertAdjacentHTML('beforeend', meter('Giáp', t.hp, top.hp) + meter('Pháo', t.power, top.power) + meter('Tốc độ', t.speed - 100, top.speed - 100));
   info.append(own ? btn('big go' + (save.tank === at ? ' used' : ''), save.tank === at ? 'My tank<small>Đang dùng</small>' : 'Use it<small>Dùng xe này</small>', () => { save.tank = at; store(); garage(at); })
@@ -39,7 +41,10 @@ function garage(at = save.tank) {
   const row = el('div', 'tanks');
   for (const x of TANKS) { const b = btn('tcard' + (x.id === at ? ' at' : '') + (save.owned.includes(x.id) ? '' : ' shut'), '', () => garage(x.id)); b.setAttribute('aria-label', x.name); b.append(tankPic(x.id)); if (!save.owned.includes(x.id)) b.append(el('span', 'price', I.coin + x.price)); row.append(b); }
   const bar = el('div', 'bar'); bar.append(btn('round', I.back, home), el('h1', '', 'Garage<small>Đọc đúng để kiếm xu, đổi xe mạnh hơn</small>'), coins());
-  const mid = el('div', 'gmid'); mid.append(stage, info, ups); show('garage', bg('5a'), el('div', 'vig'), bar, mid, row);
+  // Màu cờ đuôi xe: bấm là đổi ngay. Chưa có cờ thì chỉ cách để có
+  const left = el('div', 'gleft'), flags = el('div', 'flags'); left.append(stage, own && flagStage(at) ? flags : el('p', 'flagtip', own ? 'Nâng cấp xe để có cờ ở đuôi xe' : 'Mua xe này là có cờ ở đuôi xe'));
+  FLAGS.forEach(([name, col], i) => { const b = btn('flag' + (save.flag === i ? ' on' : ''), '', () => { save.flag = i; store(); garage(at); }); b.style.background = col; b.setAttribute('aria-label', name + ' flag'); b.setAttribute('aria-pressed', save.flag === i); flags.append(b); });
+  const mid = el('div', 'gmid'); mid.append(left, info, ups); show('garage', bg('5a'), el('div', 'vig'), bar, mid, row);
 }
 function confetti() { const s = $('.screen'); for (let i = 0; i < 36; i++) { const c = el('i', 'conf'); c.style.cssText = `left:${rand(5, 95)}%;background:${Object.values(HUES)[i % 26]};animation-delay:${rand(0, 0.5)}s;--x:${rand(-80, 80)}px;--r:${rand(-500, 500)}deg`; s.append(c); setTimeout(() => c.remove(), 3200); } }
 
@@ -50,7 +55,7 @@ function settings() {
   const box = el('div', 'panel');
   const pick = (title, note, key, opts) => { const d = el('div', 'opt', `<h3>${title}</h3>`), r = el('div', 'seg'); for (const [v, n] of opts) r.append(btn(save[key] === v ? 'on' : '', n, () => { save[key] = v; store(); settings(); })); d.append(r, el('p', '', typeof note === 'function' ? note(save[key]) : note)); return d; };
   const less = el('div', 'opt wide', '<h3>Bài đang học</h3>'), chips = el('div', 'chips');
-  for (const l of LESSONS) { const on = !save.off.includes(l.id), b = btn('chip' + (on ? ' on' : ''), `<span>${l.name}</span>`, () => { if (on && save.off.length >= LESSONS.length - 1) return jolt(b); save.off = on ? [...save.off, l.id] : save.off.filter((x) => x !== l.id); store(); settings(); }); b.append(...l.teams.map((t) => wordImage(teamWord(t)))); b.setAttribute('aria-pressed', on); chips.append(b); }
+  for (const l of LESSONS) { const on = !save.off.includes(l.id), b = btn('chip' + (on ? ' on' : ''), `<span>${l.name}</span>`, () => { if (on && save.off.length >= LESSONS.length - 1) return jolt(b); save.off = on ? [...save.off, l.id] : save.off.filter((x) => x !== l.id); store(); settings(); }); b.append(...(l.show ? l.show.map((id) => { const i = el('img', 'chippic'); i.src = `img/words/${id}.webp`; i.alt = ''; return i; }) : l.teams.map((t) => wordImage(teamWord(t))))); b.setAttribute('aria-pressed', on); chips.append(b); }
   less.append(chips, el('p', '', 'Bấm để bật hoặc tắt. Từ trong game lấy ngẫu nhiên từ các bài đang bật.'));
   const words = el('div', 'opt wide', '<h3>Bài của con (tự nhập từ)</h3>'), area = el('textarea'), msg = el('p', '', 'Gõ các từ cách nhau bằng dấu cách, từ 2 từ trở lên. Muốn hiện nghĩa thì ghi trong ngoặc sau từ: ship (con tàu). Rồi chọn “Bài của con” ở mục Từ để chơi.');
   area.value = save.custom; area.spellcheck = false; area.placeholder = 'ship (con tàu) shop (cửa hàng)…';
@@ -59,7 +64,7 @@ function settings() {
     msg.textContent = bad.length ? `Máy không biết từ: ${bad.join(', ')}. Máy không chấm được các từ này, hãy bỏ đi.` : `${list.length} từ.`; msg.className = bad.length ? 'warn' : '';
   };
   words.append(area, msg);
-  const weak = Object.keys(save.weak), hard = el('div', 'opt', `<h3>Từ con đọc chưa chắc</h3><p>${weak.length ? weak.map((id) => { const m = meaning({ id }); return id + (m ? ` (${m.replace(/[<&]/g, '')})` : ''); }).join('; ') + '. Game sẽ cho con gặp lại các từ này nhiều hơn.' : 'Chưa có từ nào.'}</p>`);
+  const weak = Object.keys(save.weak), hard = el('div', 'opt', `<h3>Từ con đọc chưa chắc</h3><p>${weak.length ? weak.map((id) => { const m = meaning({ id }); return id.replaceAll('_', ' ') + (m ? ` (${m.replace(/[<&]/g, '')})` : ''); }).join('; ') + '. Game sẽ cho con gặp lại các từ này nhiều hơn.' : 'Chưa có từ nào.'}</p>`);
   const up = el('div', 'opt', '<h3>Phiên bản</h3>'), st = el('p', 'upd', (native && native.version ? native.version() : 'web')); if (native && native.checkUpdate) up.append(btn('pill', news ? 'Cập nhật ngay' : 'Kiểm tra bản mới', () => (news ? native.installUpdate() : native.checkUpdate()))); up.append(st);
   const reset = el('div', 'opt', '<h3>Chơi lại từ đầu</h3>'); let sure = false;
   reset.append(btn('pill', 'Xoá xu và xe', (b) => { if (!sure) { sure = true; b.textContent = 'Bấm lần nữa để xoá hết'; return; } Object.assign(save, JSON.parse(JSON.stringify(FRESH))); store(); home(); }));

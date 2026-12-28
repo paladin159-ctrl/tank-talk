@@ -39,7 +39,12 @@ if (process.argv.includes('--publish')) {
   // Một commit duy nhất nên trang không bao giờ ở trạng thái nửa cũ nửa mới
   if (!n && Object.keys(live).length === mine.length) console.log('Không có gì mới.');
   else {
-    const t = gh([`repos/${REPO}/git/trees`], { tree }).sha, c = gh([`repos/${REPO}/git/commits`], { author: { name: 'paladin159-ctrl', email: '260151804+paladin159-ctrl@users.noreply.github.com' }, message: 'Web ' + read('version.txt').trim() + '\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>', tree: t, parents: head ? [head] : [] }).sha;
+    // Gửi cả danh sách một lần thì GitHub quá hạn: chỉ gửi phần đổi, mỗi đợt 80 file, chồng lên bản đang chạy
+    const has = new Set(mine), diff = [...tree.filter((x) => live[x.path] !== x.sha), ...Object.keys(live).filter((p) => !has.has(p)).map((p) => ({ path: p, mode: '100644', type: 'blob', sha: null }))];
+    let t = head ? gh([`repos/${REPO}/git/commits/${head}`]).tree.sha : undefined;
+    for (let i = 0; i < diff.length; i += 80) t = gh([`repos/${REPO}/git/trees`], { ...(t && { base_tree: t }), tree: diff.slice(i, i + 80) }).sha;
+    const now = Object.fromEntries(gh([`repos/${REPO}/git/trees/${t}?recursive=1`]).tree.filter((x) => x.type === 'blob').map((x) => [x.path, x.sha])); if (Object.keys(now).length !== mine.length || tree.some((x) => now[x.path] !== x.sha)) throw new Error('Danh sách trên GitHub không khớp, chưa đăng.');
+    const c = gh([`repos/${REPO}/git/commits`], { author: { name: 'paladin159-ctrl', email: '260151804+paladin159-ctrl@users.noreply.github.com' }, message: 'Web ' + read('version.txt').trim() + '\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>', tree: t, parents: head ? [head] : [] }).sha;
     if (head) gh([`repos/${REPO}/git/refs/heads/${BRANCH}`, '-X', 'PATCH'], { sha: c }); else gh([`repos/${REPO}/git/refs`], { ref: `refs/heads/${BRANCH}`, sha: c });
     console.log(`Đã đăng ${n} file mới.`);
   }

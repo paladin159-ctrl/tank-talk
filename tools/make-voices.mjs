@@ -21,7 +21,7 @@ fs.mkdirSync(out, { recursive: true });
 // Giọng Anh: bf_isabella nâng cao 7% và thêm âm sáng (người dùng chọn). bf_emma đọc /ar/ thành gần như "ơ", bf_lily trầm: không dùng.
 // Riêng âm gió (k, s, sh…) lấy từ bf_lily vì cắt ra sạch nhất
 const US = 'af_heart', UK = 'bf_isabella', PURE = 'bf_lily', UP = 1.07, BRIGHT = 'treble=g=4:f=3500,';
-const spoken = (w) => (w.id === 'or' ? 'or' : w.show);
+const spoken = (w) => w.show;
 // "clerk" giọng Anh đọc là "clark", không khớp bài /er/ của bé: đưa thẳng phiên âm
 // bow, mow: máy hay đọc thành /aʊ/
 const PHON = { b: { clerk: 'klˈɜːk', bow: 'bˈəʊ', mow: 'mˈəʊ', tissue: 'tˈɪʃuː', statue: 'stˈætʃuː' }, a: { bow: 'bˈoʊ', mow: 'mˈoʊ', tissue: 'tˈɪʃuː', statue: 'stˈætʃuː' } };
@@ -32,9 +32,10 @@ const jobs = test
 // Âm lẻ để đánh vần. Nguyên âm: đọc riêng. Phụ âm: đọc trước /ɜː/ rồi cắt đúng ranh giới, để ra /k/ chứ không phải "cờ"
 //   tên -> [ký hiệu, tốc độ (nhỏ = kéo dài), giữ thêm bao nhiêu giây của nguyên âm sau, độ to dB]
 const CON = { k: ['k', 0.8, 0, -17], p: ['p', 0.8, 0, -17], t: ['t', 0.8, 0, -17], ch: ['ʧ', 0.6, 0, -17], h: ['h', 0.5, 0, -18], f: ['f', 0.4, 0, -18], s: ['s', 0.45, 0, -17], sh: ['ʃ', 0.45, 0, -17], th: ['θ', 0.4, 0, -18],
-  b: ['b', 0.7, 0.06, -17], d: ['d', 0.7, 0.06, -17], g: ['ɡ', 0.7, 0.06, -17], j: ['ʤ', 0.6, 0.05, -17], m: ['m', 0.3, 0, -17], n: ['n', 0.3, 0, -17], l: ['l', 0.3, 0, -17], v: ['v', 0.35, 0, -18], w: ['w', 0.4, 0.06, -17], r: ['ɹ', 0.35, 0.06, -17], z: ['z', 0.4, 0, -18], y: ['j', 0.4, 0.06, -17] };
+  b: ['b', 0.7, 0.06, -17], d: ['d', 0.7, 0.06, -17], g: ['ɡ', 0.7, 0.06, -17], j: ['ʤ', 0.6, 0.05, -17], m: ['m', 0.3, 0, -17], n: ['n', 0.3, 0, -17], l: ['l', 0.3, 0, -17], v: ['v', 0.35, 0, -18], w: ['w', 0.4, 0.06, -17], r: ['ɹ', 0.35, 0.06, -17], z: ['z', 0.4, 0, -18], y: ['j', 0.4, 0.06, -17], dh: ['ð', 0.4, 0.05, -18] };
 const BREATH = ['k', 'p', 't', 'ch', 'h', 'f', 's', 'sh', 'th'], POP = ['k', 'p', 't'];
-const VOW = { ar: ['ɑː', 'ɑɹ'], or: ['ɔː', 'ɔɹ'], er: ['ɜː', 'ɜɹ'], ay: ['eɪ', 'eɪ'], ee: ['iː', 'iː'], igh: ['aɪ', 'aɪ'], oa: ['əʊ', 'oʊ'], oo: ['uː', 'uː'], yoo: ['juː', 'juː'], uu: ['juː', 'uː'], a: ['æ', 'æ'], i: ['ɪ', 'ɪ'], o: ['ɒ', 'ɑ'], u: ['ʌ', 'ʌ'], ing: ['ɪŋ', 'ɪŋ'] };
+const VOW = { ar: ['ɑː', 'ɑɹ'], or: ['ɔː', 'ɔɹ'], er: ['ɜː', 'ɜɹ'], ay: ['eɪ', 'eɪ'], ee: ['iː', 'iː'], igh: ['aɪ', 'aɪ'], oa: ['əʊ', 'oʊ'], oo: ['uː', 'uː'], yoo: ['juː', 'juː'], uu: ['juː', 'uː'], a: ['æ', 'æ'], i: ['ɪ', 'ɪ'], o: ['ɒ', 'ɑ'], u: ['ʌ', 'ʌ'], ing: ['ɪŋ', 'ɪŋ'],
+  e: ['e', 'ɛ'], aw: ['ɔː', 'ɔ'], aa: ['ɑː', 'ɑ'], ah: ['ɑː', 'æ'], air: ['eə', 'ɛɹ'], ook: ['ʊ', 'ʊ'], ow2: ['aʊ', 'aʊ'], uh: ['ə', 'ə'] };
 if (!test) for (const s of new Set(ALL.flatMap((w) => w.snd.flatMap((s) => s.split('+'))).filter(Boolean))) for (const [n, v] of [['us', US], ['uk', UK]]) jobs.push([`${n}_snd_${s}`, null, v, s]);
 const ext = test ? '.wav' : '.mp3';
 const todo = jobs.filter((j, i) => i % parts === part && !fs.existsSync(path.join(out, j[0] + ext)));

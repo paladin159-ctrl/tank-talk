@@ -19,26 +19,45 @@ function drawTank(g, id, x, y, dir, aim, kick = 0, k = 1) {
   g.save(); g.translate(x, y); g.rotate(dir); g.drawImage(IMG['hull' + id], -h.cx * s, -h.cy * s, h.w * s, h.h * s); g.restore();
   g.save(); g.translate(x, y); g.rotate(aim); g.drawImage(IMG['gun' + id], -t.cx * q - kick * 9, -t.cy * q, t.w * q, t.h * q); g.restore();
 }
+// Cờ đuôi xe. 0: chưa nâng cấp, 1: cờ đuôi nheo, 2: cờ to, 3: hai cờ to có sao
+const flagStage = (tank = save.tank) => { const n = PARTS.reduce((s, p) => s + (save.parts[p.id] || 0), 0); return n ? Math.min(3, Math.ceil(n / 5)) : tank > 1 ? 1 : 0; };
+// Cán cờ cắm ở góc đuôi, lá cờ bay về phía sau. t = thời gian (để bay), run = tốc độ xe 0..1
+function drawFlag(g, id, x, y, dir, stage, t = 0.6, run = 0.3, k = 1) {
+  if (!stage) return; const h = ART.hull[id], s = SIZE[id] * k, [, col, star] = FLAGS[save.flag] || FLAGS[0], z = k * (stage > 1 ? 1.25 : 1), L = 32 * z, W = 19 * z, N = 8;
+  g.save(); g.translate(x, y); g.rotate(dir); g.lineJoin = g.lineCap = 'round';
+  for (const side of stage > 2 ? [-1, 1] : [-1]) {
+    g.save(); g.translate(-h.cx * s + 13 * k, (side < 0 ? -h.cy : h.h - h.cy) * s * 0.4); g.scale(1, -side); // phía cán luôn hướng ra ngoài
+    const px = -9 * z, py = -28 * z, wave = (u) => Math.sin(u * 5.5 - t * (6 + run * 9) + side) * 4.2 * z * u, at = (u, v) => [px + 6 * z * v - u * L, py + v * W + wave(u) + u * 3 * z];
+    const cloth = () => { g.beginPath(); for (let i = 0; i <= N; i++) g.lineTo(...at(i / N, 0)); if (stage === 1) g.lineTo(...at(1.1, 0.5)); else g.lineTo(...at(0.76, 0.5)); for (let i = stage === 1 ? N - 2 : N; i >= 0; i--) g.lineTo(...at(i / N, 1)); g.closePath(); };
+    g.save(); g.translate(4 * k, 6 * k); g.fillStyle = 'rgba(0,0,0,.25)'; cloth(); g.fill(); g.restore();
+    g.strokeStyle = '#1a1c22'; g.lineWidth = 5 * k; g.beginPath(); g.moveTo(0, 0); g.lineTo(px - z, py - 3 * z); g.stroke(); g.strokeStyle = '#e9e4d3'; g.lineWidth = 2.4 * k; g.stroke();
+    cloth(); g.fillStyle = col; g.fill(); g.save(); g.clip(); g.lineWidth = 4 * z; g.lineCap = 'butt'; g.strokeStyle = 'rgba(255,255,255,.28)'; g.beginPath(); for (let i = 0; i <= N; i++) g.lineTo(...at(i / N, 0.22)); g.stroke(); g.restore(); cloth(); g.strokeStyle = '#1a1c22'; g.lineWidth = 2.2 * k; g.stroke();
+    if (stage > 2) { const [cx, cy] = at(0.4, 0.5); g.fillStyle = star; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = (i % 2 ? 3 : 7) * z; g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } g.fill(); }
+    g.fillStyle = '#ffd23b'; g.beginPath(); g.arc(px - z, py - 3 * z, 3 * k, 0, 7); g.fill(); g.restore();
+  }
+  g.restore();
+}
 const gunLen = (id) => (ART.gun[id].w - ART.gun[id].cx) * SIZE[id] * GUN[id];
-function tankPic(id, aim = -0.55, dir = -0.12) { const c = el('canvas', 'tankpic'), g = c.getContext('2d'), k = 3; c.width = 190 * k; c.height = 130 * k; g.scale(k, k); g.fillStyle = '#0004'; g.beginPath(); g.ellipse(93, 84, 72, 30, dir, 0, 7); g.fill(); drawTank(g, id, 92, 76, dir, aim, 0, 0.235 / SIZE[id] * (id === 8 ? 0.95 : 1)); return c; }
+// flag > 0: hình rộng thêm bên trái để đủ chỗ cho cờ
+function tankPic(id, aim = -0.55, dir = -0.12, flag = 0) { const w = flag ? 226 : 190, x = w - 98, c = el('canvas', 'tankpic' + (flag ? ' flagged' : '')), g = c.getContext('2d'), k = 3, z = 0.235 / SIZE[id] * (id === 8 ? 0.95 : 1); c.width = w * k; c.height = 130 * k; g.scale(k, k); g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x + 1, 84, 72, 30, dir, 0, 7); g.fill(); drawTank(g, id, x, 76, dir, aim, 0, z); drawFlag(g, id, x, 76, dir, flag, 0.6, 0.3, z); return c; }
 const mySpec = () => { const t = TANKS[save.tank - 1], up = (id) => 1 + (save.parts[id] || 0) * PARTS.find((p) => p.id === id).add; return { hp: Math.round(t.hp * up('armor')), power: t.power * up('gun'), speed: t.speed * up('engine'), load: t.load }; };
 
 let fight = null;
 async function battle() { audio(); if (fight) fight.quit(); const f = fight = new Fight(); await f.begin(); }
 // Từ được chơi: các bài ba mẹ đang bật, hoặc danh sách ba mẹ tự nhập
-const wordPool = () => { const own = customPool(); return save.source === 'own' && own.length >= 2 ? own : LESSONS.filter((l) => !save.off.includes(l.id)).flatMap((l) => l.teams.flatMap((t) => LIST[t])); };
+const wordPool = () => { const own = customPool(); return save.source === 'own' && own.length >= 2 ? own : [...new Set(LESSONS.filter((l) => !save.off.includes(l.id)).flatMap((l) => l.teams.flatMap((t) => LIST[t])))]; };
 
 class Fight {
   constructor() {
     // Bản đồ ngẫu nhiên, không trùng vùng vừa chơi
     const lands = [1, 2, 3, 4, 5, 6].filter((w) => w !== save.last), w = save.last = lands[Math.floor(Math.random() * lands.length)]; store();
-    this.spec = mySpec(); this.pool = []; this.words = []; this.missed = new Map(); this.good = 0; this.coins = 0; this.t = 0; this.on = false; this.over = false; this.reading = false;
+    this.spec = mySpec(); this.flag = flagStage(); this.pool = []; this.words = []; this.missed = new Map(); this.good = 0; this.coins = 0; this.t = 0; this.on = false; this.over = false; this.reading = false;
     this.foes = []; this.shells = []; this.bits = []; this.puffs = []; this.pops = []; this.marks = []; this.scars = []; this.items = []; this.kills = []; this.out = 0; this.done = 0; this.heat = 0; this.gap = 0.4; this.shake = 0; this.think = 0;
     this.stick = { x: 0, y: 0, id: null }; this.firing = false; this.keys = new Set();
     this.field = new Field(w, 1 + Math.floor(Math.random() * 1e6)); const p = this.field.start;
     this.me = { id: save.tank, x: p.x, y: p.y, dir: 0, aim: 0, hp: this.spec.hp, max: this.spec.hp, wait: 0, kick: 0, hurt: 0, rad: RAD[save.tank], v: 0 };
     // Xe đồng đội: đi theo bé, tự bắn, yếu hơn xe của bé để bé vẫn là người chính
-    const far = (q) => Math.hypot(q[0] - p.x, q[1] - p.y), spot = this.field.open.filter((q) => far(q) > 100).sort((a, b) => far(a) - far(b))[0] || [p.x - 110, p.y], id = save.tank === 4 ? 3 : 4;
+    const far = (q) => Math.hypot(q[0] - p.x, q[1] - p.y), spot = this.field.open.filter((q) => far(q) > 100).sort((a, b) => far(a) - far(b))[0] || [p.x - 110, p.y], id = save.tank; // cùng loại xe với bé
     this.pal = { id, x: spot[0], y: spot[1], dir: 0, aim: 0, hp: this.spec.hp, max: this.spec.hp, wait: 1.5, kick: 0, hurt: 0, rad: RAD[id], v: 0, down: 0, age: 0, side: 1 };
     this.volley = []; this.cam = { x: p.x, y: p.y }; this.deal();
   }
@@ -113,7 +132,7 @@ class Fight {
   pause() {
     if (this.over || !this.on) return; this.freeze(); Ears.close(); hush();
     const list = el('div', 'again'), acts = el('div', 'acts');
-    for (const w of [...this.missed.values()].slice(-6)) { const pic = wordImage(w), b = btn('listen', '', () => teach(w, pic.light)); const m = el('small'); m.textContent = meaning(w); b.append(pic, m); b.insertAdjacentHTML('beforeend', I.speaker); b.setAttribute('aria-label', 'Listen: ' + w.show); list.append(b); }
+    for (const w of [...this.missed.values()].slice(-6)) { const pic = wordImage(w), b = btn('listen', '', () => teach(w, pic.light)); const m = el('small'); m.textContent = meaning(w); if (PICS.has(w.id)) { const i = el('img', 'chippic'); i.src = `img/words/${w.id}.webp`; i.alt = ''; b.append(i); } b.append(pic, m); b.insertAdjacentHTML('beforeend', I.speaker); b.setAttribute('aria-label', 'Listen: ' + w.show); list.append(b); }
     acts.append(btn('big', 'Home<small>Thoát</small>', () => { this.quit(); home(); }), btn('big', 'New map<small>Đổi bản đồ</small>', () => battle()), btn('big go', `${I.play}<span>Go on<small>Chơi tiếp</small></span>`, () => { hush(); this.uncover(); this.on = true; }));
     this.over_('', el('h2', '', 'Paused'), el('p', 'vi', `Con đã bắn ${this.done} xe, đọc đúng ${this.good} từ.${this.missed.size ? ' Bấm để nghe lại:' : ''}`), this.missed.size ? list : null, acts);
   }
@@ -125,7 +144,7 @@ class Fight {
   async read(x, y, why = '') {
     const w = this.nextWord(), box = el('div', 'read'), card = el('div', 'rcard'), pic = wordImage(w, 4), say = el('div', 'say', `<span class="mi">${I.mic}</span><b>Listen!</b><small>Con nghe nhé</small>`), dots = el('div', 'dots', '<i></i><i></i><i></i>');
     const sx = (x - this.cam.x) / this.W + 0.5, sy = (y - this.cam.y) / H + 0.5; card.style.setProperty('--ox', (clamp(sx, 0.05, 0.95) - 0.5) * 100 + 'vw'); card.style.setProperty('--oy', (clamp(sy, 0.05, 0.95) - 0.5) * 100 + 'vh');
-    if (why) card.append(el('p', 'vi', why)); const vn = meaning(w), mean = el('div', 'mean'); mean.textContent = vn; card.append(...[pic, vn && mean, say, dots].filter(Boolean)); box.append(card); this.s.append(box); preload(w); sfx.pop(); await wait(520);
+    if (why) card.append(el('p', 'vi', why)); const vn = meaning(w), mean = el('div', 'mean'); mean.textContent = vn; const both = [pic, vn && mean].filter(Boolean); if (PICS.has(w.id)) { const duo = el('div', 'duo', `<img class="illus" src="img/words/${w.id}.webp" alt="">`), txt = el('div', 'txt'); txt.append(...both); duo.append(txt); card.append(duo, say, dots); } else card.append(...both, say, dots); box.append(card); this.s.append(box); preload(w); sfx.pop(); await wait(520);
     const tell = (cls, a, b) => { say.className = 'say ' + cls; $('b', say).textContent = a; $('small', say).textContent = b; };
     let ok = false;
     for (let n = 0; n < 3 && !ok && !this.over;) {
@@ -351,7 +370,7 @@ class Fight {
     for (const o of this.field.things) if (!o.top && seen(o, 130)) thing(o);
     for (const i of this.items) if (seen(i, 40)) { const im = IMG[i.kind], z = i.kind === 'coin' ? 32 : i.kind === 'gem' ? 34 : 50, w = i.kind === 'coin' ? z * Math.abs(Math.cos(i.t * 3)) + 2 : z, y = i.y + Math.sin(i.t * 4) * 3; g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(i.x, i.y + z / 2, z * 0.4, 5, 0, 0, 7); g.fill(); g.drawImage(im, i.x - w / 2, y - z * im.height / im.width / 2, w, z * im.height / im.width); }
     // Xe
-    const tank = (t) => { g.fillStyle = 'rgba(0,0,0,.3)'; g.save(); g.translate(t.x + 6, t.y + 9); g.rotate(t.dir); g.beginPath(); g.ellipse(0, 0, t.rad * 1.75, t.rad * 0.85, 0, 0, 7); g.fill(); g.restore(); const j = t.hurt ? Math.sin(this.t * 70) * 3 * t.hurt : 0; if (t.born < 0.4) g.globalAlpha = t.born / 0.4; drawTank(g, t.id, t.x + j, t.y, t.dir, t.aim, t.kick); g.globalAlpha = 1; };
+    const tank = (t) => { g.fillStyle = 'rgba(0,0,0,.3)'; g.save(); g.translate(t.x + 6, t.y + 9); g.rotate(t.dir); g.beginPath(); g.ellipse(0, 0, t.rad * 1.75, t.rad * 0.85, 0, 0, 7); g.fill(); g.restore(); const j = t.hurt ? Math.sin(this.t * 70) * 3 * t.hurt : 0; if (t.born < 0.4) g.globalAlpha = t.born / 0.4; drawTank(g, t.id, t.x + j, t.y, t.dir, t.aim, t.kick); if (t === m) drawFlag(g, t.id, t.x + j, t.y, t.dir, this.flag, this.t, clamp(Math.abs(t.v) / this.spec.speed, 0, 1)); g.globalAlpha = 1; };
     for (const f of this.foes) if (seen(f, 150)) tank(f);
     const p = this.pal; if (seen(p, 150)) {
       g.strokeStyle = p.down > 0 ? 'rgba(160,170,180,.5)' : 'rgba(90,184,255,.75)'; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, 66, 0, 7); g.stroke(); g.save(); if (p.down > 0) g.filter = 'brightness(.5)'; tank(p); g.restore();

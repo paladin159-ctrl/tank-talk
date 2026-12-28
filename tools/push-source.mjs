@@ -20,5 +20,11 @@ for (const p of mine) {
   if (!have.has(s)) { if (gh([`repos/${REPO}/git/blobs`], { content: b.toString('base64'), encoding: 'base64' }).sha !== s) throw new Error('sai mã ' + p); have.add(s); n++; }
   tree.push({ path: p, mode: p === 'gradlew' ? '100755' : '100644', type: 'blob', sha: s });
 }
-const t = gh([`repos/${REPO}/git/trees`], { tree }).sha, c = gh([`repos/${REPO}/git/commits`], { author: { name: 'paladin159-ctrl', email: '260151804+paladin159-ctrl@users.noreply.github.com' }, message: msg + '\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>', tree: t, parents: [head] }).sha;
+// Gửi cả danh sách một lần thì GitHub quá hạn: chỉ gửi phần đổi, mỗi đợt 80 file
+const files = (ref) => Object.fromEntries(gh([`repos/${REPO}/git/trees/${ref}?recursive=1`]).tree.filter((x) => x.type === 'blob').map((x) => [x.path, x.sha])), live = files(head), has = new Set(mine);
+const diff = [...tree.filter((x) => live[x.path] !== x.sha), ...Object.keys(live).filter((p) => !has.has(p)).map((p) => ({ path: p, mode: '100644', type: 'blob', sha: null }))];
+if (!diff.length) { console.log('Không có gì mới.'); process.exit(); }
+let t = gh([`repos/${REPO}/git/commits/${head}`]).tree.sha; for (let i = 0; i < diff.length; i += 80) t = gh([`repos/${REPO}/git/trees`], { base_tree: t, tree: diff.slice(i, i + 80) }).sha;
+const now = files(t); if (Object.keys(now).length !== mine.length || tree.some((x) => now[x.path] !== x.sha)) throw new Error('Danh sách trên GitHub không khớp, chưa gửi.');
+console.log(diff.map((x) => (x.sha ? '' : 'xoá ') + x.path).join('\n')); const c = gh([`repos/${REPO}/git/commits`], { author: { name: 'paladin159-ctrl', email: '260151804+paladin159-ctrl@users.noreply.github.com' }, message: msg + '\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>', tree: t, parents: [head] }).sha;
 gh([`repos/${REPO}/git/refs/heads/main`, '-X', 'PATCH'], { sha: c }); console.log(`Đã gửi ${n} file mới, tổng ${mine.length}.`);

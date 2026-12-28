@@ -1,5 +1,5 @@
 // Chơi thử tự động trên Chrome ẩn: "bé máy" tự lái, tự bắn, và một giọng trẻ em phát vào micro giả.
-//   node tools/serve.mjs 8130;  node tools/e2e.mjs <thư mục ảnh> [địa chỉ] [số xe đã bắn lúc bắt đầu] [tap|mic] [rộng,cao] [bắn thêm mấy xe]
+//   node tools/serve.mjs 8130;  node tools/e2e.mjs <thư mục ảnh> [địa chỉ] [số xe đã bắn lúc bắt đầu] [tap|mic] [rộng,cao] [bắn thêm mấy xe] ["các từ sẽ đọc"]
 //   Có "tap": không dùng micro, tự bấm "đọc đúng". Không có: cần tools/test-audio (make-voices.mjs --test)
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const [shots, url = 'http://localhost:8130/', heat = '0', how = 'mic', size = '844,390', goal = '4'] = process.argv.slice(2), tap = how === 'tap';
-const here = path.dirname(fileURLToPath(import.meta.url)), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tte-')), WORDS = ['cake', 'game'], port = 9300 + Math.floor(Math.random() * 90); fs.mkdirSync(shots, { recursive: true });
+const here = path.dirname(fileURLToPath(import.meta.url)), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tte-')), WORDS = (process.argv[8] || 'cake game').split(' '), port = 9300 + Math.floor(Math.random() * 90); fs.mkdirSync(shots, { recursive: true });
 const wav = path.join(tmp, 'mic.wav');
 if (!tap) { const list = path.join(tmp, 'l.txt'); fs.writeFileSync(list, WORDS.map((x) => `file '${path.join(here, 'test-audio', `us_kid_${x}.wav`).replaceAll('\\', '/')}'`).join('\n')); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-ar', '48000', '-ac', '1', wav]); }
 const kid = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--no-first-run', '--mute-audio', `--remote-debugging-port=${port}`, `--user-data-dir=${path.join(tmp, 'p')}`, `--window-size=${size}`, '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(tap ? [] : [`--use-file-for-fake-audio-capture=${wav}`]), url], { stdio: 'ignore' });
@@ -23,7 +23,7 @@ await js('save.coins=700; garage(3); 1'); await sleep(500); await shot('garage')
 // Bé máy: chạy về phía xe địch theo lưới đường, giữ nút bắn
 await js(`save.coins=0; save.mode='${tap ? 'tap' : 'mic'}'; window.T0=performance.now(); window.LOG=[]; window.sec=()=>((performance.now()-T0)/1000).toFixed(1);
   const or=Fight.prototype.read; Fight.prototype.read=async function(...a){const t=sec(); const r=await or.apply(this,a); LOG.push(t+'-'+sec()+' '+(r?'đúng':'chưa')); return r};
-  ${tap ? '' : `save.custom='${WORDS.join(' ')}'; save.source='own';`} battle(); fight.heat=fight.out=${heat};
+  ${tap && !process.argv[8] ? '' : `save.source='lessons'; save.off=LESSONS.slice(1).map(l=>l.id); LESSONS[0].teams.forEach(t=>LIST[t]=[]); LIST[LESSONS[0].teams[0]]=ALL.filter(w=>${JSON.stringify(WORDS)}.includes(w.id));`} battle(); fight.heat=fight.out=${heat};
   window.BOT=setInterval(()=>{const f=fight; if(!f) return; window.MX=Math.max(window.MX||0,f.foes.length); if(f.pal.down>0&&!window.PD) window.PF=(window.PF||0)+1; window.PD=f.pal.down>0; if(f.me.dead&&!window.MD) window.MF=(window.MF||0)+1; window.MD=!!f.me.dead; if(f.on){const d=Math.hypot(f.pal.x-f.me.x,f.pal.y-f.me.y); window.PM=Math.max(window.PM||0,Math.round(d)); (window.PA=window.PA||[]).push(d);} if(f.ask&&${tap}) return setTimeout(()=>f.ask&&f.ask.end('yes'),300); if(!f.on) return; f.firing=true; const e=f.foes[0]; if(!e) {f.stick.x=f.stick.y=0; return}
     const d=Math.hypot(e.x-f.me.x,e.y-f.me.y); let t=[e.x,e.y]; if(d<330&&e.clear){const a=Math.atan2(f.me.y-e.y,f.me.x-e.x)+.7; t=[e.x+Math.cos(a)*300,e.y+Math.sin(a)*300]} else {const n=f.field.next(f.field.flow(e.x,e.y),f.me.x,f.me.y); if(n) t=n}
     const a=Math.atan2(t[1]-f.me.y,t[0]-f.me.x); f.stick.x=Math.cos(a); f.stick.y=Math.sin(a)},120); 1`);
